@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { X, Calendar, Clock } from 'lucide-react'
 import type { MaintenanceWithClient } from '@/types'
-import { formatDateES } from '@/utils/maintenance'
+import { addDurationToDateTime, puertoRicoInput, toGoogleCalendarDateTime } from '@/utils/calendar'
+import { validPrice } from '@/utils/clients'
+import { Modal } from './Modal'
 
 interface Props {
   record: MaintenanceWithClient
@@ -10,127 +11,49 @@ interface Props {
 }
 
 export default function ScheduleModal({ record, onConfirm, onClose }: Props) {
-  const today = new Date()
-  const defaultDate = record.due_date ?? today.toISOString().slice(0, 10)
-  const defaultTime = '09:00'
-
-  const [date, setDate] = useState(defaultDate)
-  const [time, setTime] = useState(defaultTime)
-  const [durationHours, setDurationHours] = useState(1)
+  const initial = record.scheduled_at ? puertoRicoInput(record.scheduled_at) : `${record.due_date}T09:00:00`
+  const [date, setDate] = useState(initial.slice(0, 10))
+  const [time, setTime] = useState(initial.slice(11, 16))
+  const [duration, setDuration] = useState(record.duration_hours ?? 1)
   const [price, setPrice] = useState<number | null>(record.price)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  let end = ''
+  try { end = addDurationToDateTime(`${date}T${time}:00`, duration) } catch { /* validation below */ }
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
     setError(null)
     setLoading(true)
     try {
-      // Construir ISO string en hora de Puerto Rico (UTC-4)
-      const scheduledAt = `${date}T${time}:00`
-      await onConfirm(scheduledAt, durationHours, price)
-      onClose()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al programar')
-    } finally {
-      setLoading(false)
-    }
+      if (!validPrice(price)) throw new Error('Introduce un precio válido con un máximo de dos decimales.')
+      const start = toGoogleCalendarDateTime(`${date}T${time}:00`)
+      addDurationToDateTime(start, duration)
+      await onConfirm(start, duration, price)
+    } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo guardar. Inténtalo de nuevo.') }
+    finally { setLoading(false) }
   }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50">
-      <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">Programar mantenimiento</h2>
-          <button onClick={onClose} className="p-1 rounded-full hover:bg-gray-100">
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="mb-4 p-3 bg-gray-50 rounded-xl">
-          <p className="font-medium text-gray-900">{record.client.full_name}</p>
-          <p className="text-sm text-gray-500">{record.client.address}</p>
-          <p className="text-sm text-gray-500">
-            Fecha límite: {formatDateES(record.due_date)}
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              <Calendar size={14} className="inline mr-1" />
-              Fecha
-            </label>
-            <input
-              type="date"
-              value={date}
-              onChange={e => setDate(e.target.value)}
-              required
-              className="input w-full"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Duración (horas)
-            </label>
-            <input
-              type="number"
-              min="0.5"
-              max="12"
-              step="0.5"
-              value={durationHours}
-              onChange={e => setDurationHours(Number(e.target.value))}
-              required
-              className="input w-full"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Precio de este servicio ($)</label>
-            <input
-              type="number" min="0" step="0.01" value={price ?? ''}
-              onChange={e => setPrice(e.target.value === '' ? null : Number(e.target.value))}
-              className="input w-full"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              <Clock size={14} className="inline mr-1" />
-              Hora (hora de Puerto Rico)
-            </label>
-            <input
-              type="time"
-              value={time}
-              onChange={e => setTime(e.target.value)}
-              required
-              className="input w-full"
-            />
-          </div>
-
-          {error && (
-            <p className="text-sm text-red-600 bg-red-50 p-2 rounded-lg">{error}</p>
-          )}
-
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 border border-gray-300 rounded-xl text-gray-700 font-medium hover:bg-gray-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 py-2.5 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 disabled:opacity-50"
-            >
-              {loading ? 'Programando…' : 'Confirmar'}
-            </button>
-          </div>
-        </form>
+  return <Modal title={record.scheduled_at ? 'Cambiar fecha y hora' : 'Confirmar mantenimiento'} onClose={onClose} busy={loading}>
+    <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">
+      <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
+        <p className="font-semibold text-gray-900">{record.client.full_name}</p>
+        <p className="mt-1 text-sm text-gray-500">{record.client.address || 'Sin dirección'}</p>
+        <p className="mt-2 text-xs text-secondary">Puerto Rico · UTC−04:00</p>
       </div>
-    </div>
-  )
+      <div className="grid grid-cols-2 gap-4">
+        <label className="block text-sm font-medium text-gray-700">Fecha<input className="input mt-2" type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
+        <label className="block text-sm font-medium text-gray-700">Hora de llegada<input className="input mt-2" type="time" required value={time} onChange={e => setTime(e.target.value)} /></label>
+        <label className="block text-sm font-medium text-gray-700">Duración (horas)<input className="input mt-2" type="number" min="0.5" max="12" step="0.5" required value={duration} onChange={e => setDuration(Number(e.target.value))} /></label>
+        <label className="block text-sm font-medium text-gray-700">Precio del servicio ($)<input className="input mt-2" type="number" min="0" max="99999999.99" step="0.01" value={price ?? ''} onChange={e => setPrice(e.target.value === '' ? null : Number(e.target.value))} /></label>
+      </div>
+      <div className="rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm text-gray-700" aria-live="polite">
+        {end ? <>Finaliza: <strong>{end.slice(0, 10)} · {end.slice(11, 16)}</strong></> : 'Revisa la fecha, hora y duración.'}
+        <p className="mt-2 text-xs text-gray-500">Se actualizará la misma cita en azul, sin crear una copia.</p>
+      </div>
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <div className="flex gap-3">
+        <button type="button" disabled={loading} onClick={onClose} className="flex-1 rounded-xl border border-gray-300 py-3 text-sm font-semibold">Cancelar</button>
+        <button disabled={loading} className="flex-1 rounded-xl bg-primary-600 py-3 text-sm font-semibold text-white disabled:opacity-50">{loading ? 'Guardando…' : 'Confirmar cita'}</button>
+      </div>
+    </form>
+  </Modal>
 }

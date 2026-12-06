@@ -1,112 +1,41 @@
-/**
- * Edge Function: monthly-report
- * Ejecutar el 1ro de cada mes a las 7 a.m. hora de Puerto Rico (11:00 UTC).
- * Envía resumen por correo vía Resend (plan gratuito: 3000 emails/mes).
- *
- * SECRETOS requeridos:
- *   SUPABASE_URL
- *   SUPABASE_SERVICE_ROLE_KEY
- *   RESEND_API_KEY  (opcional — si no existe, solo registra en logs)
- */
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0'
+import { previousMonthPR, reportStats, escapeHtml } from '../_shared/report.ts'
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const supabase = createClient(
-  Deno.env.get('SUPABASE_URL')!,
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-)
-
+const db = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 Deno.serve(async (req: Request) => {
-  const headers = { 'Content-Type': 'application/json' }
-
-  const authHeader = req.headers.get('Authorization')
-  if (authHeader !== `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) {
-    return new Response(JSON.stringify({ error: 'No autorizado' }), { status: 401, headers })
-  }
-
-  // Fecha en Puerto Rico: UTC-4
-  const now    = new Date()
-  const prDate = new Date(now.getTime() - 4 * 60 * 60 * 1000)
-  const year   = prDate.getUTCFullYear()
-  const month  = prDate.getUTCMonth() + 1
-
-  const jobName = `monthly-report-${year}-${String(month).padStart(2, '0')}`
-
-  // Idempotencia
-  const { data: existing } = await supabase
-    .from('execution_logs')
-    .select('id')
-    .eq('job_name', jobName)
-    .single()
-
-  if (existing) {
-    return Response.json({ skipped: true }, { headers })
-  }
-
-  // Obtener mantenimientos del mes
-  const from = `${year}-${String(month).padStart(2, '0')}-01`
-  const lastDay = new Date(year, month, 0).getDate()
-  const to   = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
-
-  const { data: records } = await supabase
-    .from('maintenance_records')
-    .select(`*, client:clients(full_name, phone, address, equipment_count)`)
-    .gte('due_date', from)
-    .lte('due_date', to)
-
-  const stats = {
-    total:     records?.length ?? 0,
-    pending:   records?.filter(r => r.status === 'pending').length ?? 0,
-    scheduled: records?.filter(r => r.status === 'scheduled').length ?? 0,
-    completed: records?.filter(r => r.status === 'completed').length ?? 0,
-    cancelled: records?.filter(r => r.status === 'cancelled').length ?? 0,
-  }
-
-  // Obtener configuración de todos los usuarios para email
-  const { data: allSettings } = await supabase
-    .from('settings')
-    .select('report_email, monthly_report_enabled, business_name')
-    .eq('monthly_report_enabled', true)
-
-  let emailsSent = 0
-  const resendKey = Deno.env.get('RESEND_API_KEY')
-
-  for (const s of (allSettings ?? [])) {
-    if (!s.report_email || !resendKey) continue
-
-    const months = ['enero','febrero','marzo','abril','mayo','junio',
-                    'julio','agosto','septiembre','octubre','noviembre','diciembre']
-
-    const html = `
-      <h2>${s.business_name} — Reporte ${months[month - 1]} ${year}</h2>
-      <table border="1" cellpadding="6" style="border-collapse:collapse">
-        <tr><td>Total mantenimientos</td><td>${stats.total}</td></tr>
-        <tr><td style="color:#f59e0b">Pendientes</td><td>${stats.pending}</td></tr>
-        <tr><td style="color:#3b82f6">Confirmados</td><td>${stats.scheduled}</td></tr>
-        <tr><td style="color:#10b981">Completados</td><td>${stats.completed}</td></tr>
-        <tr><td style="color:#ef4444">Cancelados</td><td>${stats.cancelled}</td></tr>
-      </table>
-      <p>Ver reporte completo en la aplicación.</p>
-    `
-
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from:    'HVAC Manager <noreply@resend.dev>',
-        to:      [s.report_email],
-        subject: `Reporte HVAC — ${months[month - 1]} ${year}`,
-        html,
-      }),
-    })
-    emailsSent++
-  }
-
-  await supabase.from('execution_logs').insert({
-    job_name: jobName,
-    status:   'success',
-    details:  { stats, emailsSent, resendConfigured: !!resendKey },
-  })
-
-  return Response.json({ ok: true, stats, emailsSent }, { headers })
+  if (req.headers.get('Authorization') !== `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) return Response.json({error:'No autorizado'},{status:401})
+  if (req.method !== 'POST') return Response.json({error:'Método no permitido'},{status:405})
+  const key = Deno.env.get('RESEND_API_KEY')
+  if (!key) return Response.json({skipped:true,reason:'Proveedor de correo no configurado'})
+  try {
+    const {year,month,from,to} = previousMonthPR()
+    const next = new Date(Date.UTC(year,month,1)).toISOString().slice(0,10)
+    const period = `${year}-${String(month).padStart(2,'0')}`
+    const {data:settings,error} = await db.from('settings').select('user_id,business_name,report_email').eq('monthly_report_enabled',true).not('report_email','is',null)
+    if (error) throw error
+    let emailsSent = 0
+    for (const setting of settings ?? []) {
+      const jobName = `monthly-report-${period}-${setting.user_id}`
+      const {data:sent,error:logError} = await db.from('execution_logs').select('id').eq('job_name',jobName).eq('status','success').limit(1)
+      if (logError) throw logError
+      if (sent?.length) continue
+      // Never send one customer's data to another user's report.
+      const {data:records,error:readError} = await db.from('maintenance_records')
+        .select('status,price,client:clients!inner(user_id)').eq('client.user_id',setting.user_id)
+        .or(`and(status.eq.completed,completed_at.gte.${from}T00:00:00-04:00,completed_at.lt.${next}T00:00:00-04:00),and(status.neq.completed,due_date.gte.${from},due_date.lte.${to})`)
+      if (readError) throw readError
+      const stats = reportStats(records ?? [])
+      const name = escapeHtml(setting.business_name)
+      const response = await fetch('https://api.resend.com/emails',{
+        method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':jobName},
+        body:JSON.stringify({from:Deno.env.get('REPORT_FROM_EMAIL') ?? 'HVAC Manager <onboarding@resend.dev>',to:[setting.report_email],
+          subject:`Reporte HVAC — ${period}`,html:`<h2>${name} — ${period}</h2><p>Total: ${stats.total}</p><p>Pendientes: ${stats.pending} · Confirmados: ${stats.scheduled} · Cancelados: ${stats.cancelled}</p><p>Servicios completados: ${stats.completed}</p><p>Ingresos por servicios realizados: $${stats.totalRevenue.toFixed(2)}</p>`}),
+      })
+      if (!response.ok) throw new Error('Email rejected')
+      const {error:saveError} = await db.from('execution_logs').insert({job_name:jobName,status:'success',details:{period,stats}})
+      if (saveError) throw saveError
+      emailsSent++
+    }
+    return Response.json({ok:true,period,emailsSent})
+  } catch { return Response.json({error:'No se pudo completar el reporte. Revisa el proveedor de correo y los registros de ejecución.'},{status:500}) }
 })

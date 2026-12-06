@@ -7,6 +7,7 @@ import type { Client, ClientFormData } from '@/types'
 import { formatDateES } from '@/utils/maintenance'
 import { telHref, whatsappHref } from '@/utils/format'
 import { ClientDetailPage } from './ClientDetailPage'
+import { Modal } from '@/components/Modal'
 
 export function ClientsPage() {
   const { clients, loading, error, createClient, updateClient, deactivateClient } = useClients(false)
@@ -15,6 +16,7 @@ export function ClientsPage() {
   const [editClient, setEditClient] = useState<Client | null>(null)
   const [detailClient, setDetailClient] = useState<Client | null>(null)
   const [confirmDeactivate, setConfirmDeactivate] = useState<Client | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   if (detailClient) {
     return (
@@ -31,12 +33,13 @@ export function ClientsPage() {
     return (
       c.full_name.toLowerCase().includes(q) ||
       c.phone.includes(q) ||
-      c.address.toLowerCase().includes(q)
+      (c.address ?? '').toLowerCase().includes(q)
     )
   })
 
   async function handleCreate(data: ClientFormData) {
     const result = await createClient(data)
+    setNotice(result.warning ?? null)
     if (!result.error) setShowForm(false)
     return result
   }
@@ -45,15 +48,18 @@ export function ClientsPage() {
     if (!editClient) return { error: 'No hay cliente seleccionado' }
     const clientData = { ...data }
     delete clientData.initial_maintenance_price
+    delete clientData.creation_id
     const result = await updateClient(editClient.id, clientData)
+    setNotice(result.warning ?? null)
     if (!result.error) setEditClient(null)
     return result
   }
 
   async function handleDeactivate() {
     if (!confirmDeactivate) return
-    await deactivateClient(confirmDeactivate.id)
-    setConfirmDeactivate(null)
+    const result=await deactivateClient(confirmDeactivate.id)
+    if (result.error) setNotice(result.error)
+    else setConfirmDeactivate(null)
   }
 
   if (loading) return <LoadingSpinner />
@@ -74,12 +80,14 @@ export function ClientsPage() {
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
       )}
+      {notice && <div role="status" className="glass-notice rounded-xl border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">{notice}</div>}
 
       {/* Búsqueda */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
         <input
           type="search"
+          aria-label="Buscar clientes"
           placeholder="Buscar por nombre, teléfono o dirección…"
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -114,7 +122,7 @@ export function ClientsPage() {
                   className="min-w-0 flex-1 text-left"
                 >
                   <p className="font-semibold text-gray-900 text-sm">{client.full_name}</p>
-                  <p className="text-xs text-gray-500 mt-0.5 truncate">{client.address}</p>
+                  <p className="text-xs text-gray-500 mt-0.5 truncate">{client.address || 'Sin dirección'}</p>
                   <p className="text-xs text-gray-400 mt-1">
                     {client.equipment_count} {client.equipment_count === 1 ? 'aire' : 'aires'} ·{' '}
                     Próximo: <span className="text-primary-700 font-medium">
@@ -179,9 +187,8 @@ export function ClientsPage() {
 
       {/* Confirm deactivate */}
       {confirmDeactivate && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm p-6 shadow-xl">
-            <h3 className="font-semibold text-gray-900 mb-2">Desactivar cliente</h3>
+        <Modal title="Desactivar cliente" onClose={() => setConfirmDeactivate(null)}>
+          <div className="p-6">
             <p className="text-sm text-gray-600 mb-5">
               Se desactivará a <strong>{confirmDeactivate.full_name}</strong>. El historial se conservará.
             </p>
@@ -190,7 +197,7 @@ export function ClientsPage() {
               <button onClick={handleDeactivate} className="flex-1 py-2.5 bg-red-600 text-white rounded-xl text-sm font-semibold">Desactivar</button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -9,6 +9,7 @@ import { GoogleCallbackPage } from '@/pages/GoogleCallbackPage'
 import { AppHeader, BottomNav, Sidebar } from '@/components/Navigation'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { isSupabaseConfigured } from '@/lib/supabase'
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 
 function ProtectedLayout() {
   return (
@@ -21,6 +22,7 @@ function ProtectedLayout() {
           <Route path="/clientes"                element={<ClientsPage />} />
           <Route path="/reportes"                element={<ReportsPage />} />
           <Route path="/config"                  element={<SettingsPage />} />
+          <Route path="/reset-password"          element={<ResetPasswordPage />} />
           <Route path="/auth/google/callback"    element={<GoogleCallbackPage />} />
           <Route path="*"                        element={<Navigate to="/" replace />} />
         </Routes>
@@ -30,6 +32,12 @@ function ProtectedLayout() {
   )
 }
 
+function AuthenticatedApp() {
+  const { user, loading } = useAuth()
+  if (loading) return <LoadingSpinner fullScreen />
+  return <BrowserRouter>{user ? <ProtectedLayout /> : <Routes><Route path="*" element={<LoginPage />} /></Routes>}</BrowserRouter>
+}
+
 export default function App() {
   if (!isSupabaseConfigured) {
     return (
@@ -37,28 +45,12 @@ export default function App() {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 w-full max-w-lg p-8">
           <h1 className="text-xl font-semibold text-gray-900">Configuración incompleta</h1>
           <p className="mt-3 text-sm text-gray-600">
-            Faltan VITE_SUPABASE_URL y/o VITE_SUPABASE_ANON_KEY. Configúralas en el entorno del deploy y vuelve a publicar la app.
+            No se puede iniciar la aplicación porque su configuración está incompleta. Contacta al administrador.
           </p>
         </div>
       </div>
     )
   }
 
-  const { user, loading } = useAuth()
-
-  if (loading) return <LoadingSpinner fullScreen />
-
-  if (!user) return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="*" element={<LoginPage />} />
-      </Routes>
-    </BrowserRouter>
-  )
-
-  return (
-    <BrowserRouter>
-      <ProtectedLayout />
-    </BrowserRouter>
-  )
+  return <AuthenticatedApp />
 }

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Client, ClientFormData } from '@/types'
 import { FREQUENCY_OPTIONS } from '@/types'
-import { X } from 'lucide-react'
+import { Modal } from './Modal'
 import { calcLastMaintenanceDate, calcNextMaintenanceDate } from '@/utils/maintenance'
+import { optionalAddress, validPrice } from '@/utils/clients'
 
 interface Props {
   initial?: Client
@@ -25,6 +26,7 @@ const EMPTY: ClientFormData = {
 }
 
 export function ClientForm({ initial, onSubmit, onCancel }: Props) {
+  const requestId = useRef(crypto.randomUUID())
   const [form, setForm] = useState<ClientFormData>(() => initial ?? {
     ...EMPTY,
     next_maintenance_date: calcNextMaintenanceDate(
@@ -97,6 +99,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!validPrice(form.initial_maintenance_price)) { setError('Introduce un precio válido con un máximo de dos decimales.'); return }
     setLoading(true)
     setError(null)
 
@@ -116,28 +119,20 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
           ),
           next_maintenance_date: form.next_maintenance_date,
         }
-    const { error: err } = await onSubmit({ ...form, ...dates })
+    try {
+    const { error: err } = await onSubmit({ ...form, ...dates, address:optionalAddress(form.address), ...(!initial ? {creation_id:requestId.current} : {}) })
     if (err) {
       setError(err)
       setLoading(false)
     }
+    } catch { setError('No se pudo guardar. Revisa tu conexión y vuelve a intentarlo.'); setLoading(false) }
     // Si no hay error el padre cierra el formulario
   }
 
   const isEdit = !!initial
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl">
-        {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-gray-100 sticky top-0 bg-white z-10">
-          <h2 className="text-lg font-semibold text-gray-900">
-            {isEdit ? 'Editar cliente' : 'Nuevo cliente'}
-          </h2>
-          <button onClick={onCancel} className="p-2 rounded-lg hover:bg-gray-100">
-            <X className="w-5 h-5 text-gray-500" />
-          </button>
-        </div>
+    <Modal title={isEdit ? 'Editar cliente' : 'Nuevo cliente'} onClose={onCancel} busy={loading}>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && (
@@ -148,10 +143,10 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Nombre */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="client-field-1" className="block text-sm font-medium text-gray-700 mb-1">
               Nombre completo <span className="text-red-500">*</span>
             </label>
-            <input
+            <input id="client-field-1"
               type="text"
               required
               minLength={2}
@@ -165,10 +160,10 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Teléfono */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="client-field-2" className="block text-sm font-medium text-gray-700 mb-1">
               Teléfono <span className="text-red-500">*</span>
             </label>
-            <input
+            <input id="client-field-2"
               type="tel"
               required
               value={form.phone}
@@ -180,10 +175,10 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Email */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="client-field-3" className="block text-sm font-medium text-gray-700 mb-1">
               Correo electrónico <span className="text-gray-400 font-normal">(opcional)</span>
             </label>
-            <input
+            <input id="client-field-3"
               type="email"
               value={form.email ?? ''}
               onChange={set('email')}
@@ -194,13 +189,12 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Dirección */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Dirección <span className="text-red-500">*</span>
+            <label htmlFor="client-field-4" className="block text-sm font-medium text-gray-700 mb-1">
+              Dirección <span className="text-gray-400 font-normal">(opcional)</span>
             </label>
-            <input
+            <input id="client-field-4"
               type="text"
-              required
-              value={form.address}
+              value={form.address ?? ''}
               onChange={set('address')}
               placeholder="Calle 1 #2, Urb. El Señorial, San Juan, PR 00901"
               className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -210,10 +204,10 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
           {/* Aires y frecuencia en fila */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="client-field-5" className="block text-sm font-medium text-gray-700 mb-1">
                 Cantidad de aires <span className="text-red-500">*</span>
               </label>
-              <input
+              <input id="client-field-5"
                 type="number"
                 required
                 min={1}
@@ -224,10 +218,10 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="client-field-6" className="block text-sm font-medium text-gray-700 mb-1">
                 Frecuencia <span className="text-red-500">*</span>
               </label>
-              <select
+              <select id="client-field-6"
                 value={form.maintenance_frequency_months}
                 onChange={e => changeFrequency(Number(e.target.value))}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -256,8 +250,9 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Último / instalación</label>
+                <label htmlFor="client-last-date" className="block text-xs text-gray-500 mb-1">Último / instalación</label>
                 <input
+                  id="client-last-date"
                   type="date"
                   required
                   disabled={dateMode !== 'last'}
@@ -267,8 +262,8 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Próximo mantenimiento</label>
-                <input
+                <label htmlFor="client-field-7" className="block text-xs text-gray-500 mb-1">Próximo mantenimiento</label>
+                <input id="client-field-7"
                   type="date"
                   required
                   disabled={dateMode !== 'next'}
@@ -285,10 +280,10 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {!isEdit && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="client-field-8" className="block text-sm font-medium text-gray-700 mb-1">
                 Precio de este mantenimiento ($) <span className="text-gray-400 font-normal">(opcional)</span>
               </label>
-              <input
+              <input id="client-field-8"
                 type="number" min="0" step="0.01"
                 value={form.initial_maintenance_price ?? ''}
                 onChange={e => setForm(prev => ({ ...prev, initial_maintenance_price: e.target.value === '' ? null : Number(e.target.value) }))}
@@ -300,10 +295,10 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Notas */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="client-field-9" className="block text-sm font-medium text-gray-700 mb-1">
               Notas <span className="text-gray-400 font-normal">(opcional)</span>
             </label>
-            <textarea
+            <textarea id="client-field-9"
               rows={3}
               value={form.notes ?? ''}
               onChange={set('notes')}
@@ -316,6 +311,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
           <div className="flex gap-3 pt-2">
             <button
               type="button"
+              disabled={loading}
               onClick={onCancel}
               className="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50"
             >
@@ -330,7 +326,6 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

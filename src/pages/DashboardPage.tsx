@@ -8,7 +8,7 @@ import { StatusModal } from '@/components/StatusModal'
 import ScheduleModal from '@/components/ScheduleModal'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { MaintenanceMonth } from '@/components/MaintenanceMonth'
-import { createAllDayCalendarEvent, createCalendarEvent, updateCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
+import { ensurePendingEvent, syncPendingMaintenances, createCalendarEvent, updateCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
 import { GCAL_COLOR_BY_STATUS } from '@/types'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { monthName } from '@/utils/format'
@@ -26,31 +26,27 @@ export function DashboardPage() {
   const { clients } = useClients()
   const { settings } = useSettings()
   const actions = useMaintenanceActions()
+  const { linkCalendarEvent } = actions
   const syncingPending = useRef(new Set<string>())
+  const [syncError, setSyncError] = useState<string | null>(null)
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     const calendarId = settings?.selected_calendar_id
     if (!calendarId) return
-    const missingEvents = records.filter(record => record.status === 'pending' && !record.google_event_id)
-    for (const record of missingEvents) {
-      if (syncingPending.current.has(record.id)) continue
-      syncingPending.current.add(record.id)
-      void (async () => {
-        const event = await createAllDayCalendarEvent({
-          calendarId,
-          title: `Mantenimiento - ${record.client.full_name}`,
-          description: `Mantenimiento de aire acondicionado\nDirección: ${record.client.address}`,
-          location: record.client.address,
-          date: record.due_date,
-          colorId: GCAL_COLOR_BY_STATUS.pending,
-        })
-        if (event.eventId) {
-          await actions.linkCalendarEvent(record.id, event.eventId, calendarId)
-          await refresh()
-        }
-      })()
-    }
-  }, [actions, records, refresh, settings?.selected_calendar_id])
+    const missingEvents = records.filter(record => record.status === 'pending' && !record.google_event_id && !syncingPending.current.has(record.id))
+    if (!missingEvents.length) return
+    missingEvents.forEach(record => syncingPending.current.add(record.id))
+    void Promise.all(missingEvents.map(async record => {
+      try {
+        const event = await ensurePendingEvent(record, calendarId)
+        if (!event.eventId) throw new Error(event.error ?? 'No se pudo crear la cita pendiente.')
+        const result = await linkCalendarEvent(record.id, event.eventId, calendarId)
+        if (result.error) throw new Error('La cita existe en Google, pero no se pudo guardar el enlace. Reintenta para recuperar la misma cita.')
+        return true
+      } catch (error) { setSyncError(error instanceof Error ? error.message : 'No se pudo sincronizar.'); return false }
+    })).then(results => { if (results.some(Boolean)) void refresh() })
+  }, [records, refresh, linkCalendarEvent, settings?.selected_calendar_id, retry])
 
   const filtered = filterStatus === 'all'
     ? records
@@ -74,6 +70,7 @@ export function DashboardPage() {
     const end = addDurationToDateTime(scheduledAt, durationHours)
     const eventData = {
       calendarId: eventCalendarId,
+      maintenanceId: scheduleTarget.id,
       title: `Mantenimiento - ${scheduleTarget.client.full_name}`,
       description: `Mantenimiento de aire acondicionado\nDirección: ${scheduleTarget.client.address}`,
       location: scheduleTarget.client.address,
@@ -94,16 +91,23 @@ export function DashboardPage() {
         throw new Error(result.error ?? 'No se pudo crear el evento en Google Calendar.')
       }
       eventId = result.eventId
+      setScheduleTarget(previous => previous ? {...previous,google_event_id:eventId,google_calendar_id:eventCalendarId} : null)
     }
 
-    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId!, eventCalendarId, price)
-    if (error) throw new Error(error)
+    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId!, eventCalendarId, price, durationHours)
+    if (error) throw new Error('Google actualizó la cita, pero no se pudo guardar en la app. Reintenta para guardar la misma cita sin duplicarla.')
     setScheduleTarget(null)
     refresh()
   }
 
   async function handleModalConfirm(extra?: { reason?: string }) {
     if (!modal) return
+    async function restoreColor() {
+      if (modal?.record.google_event_id && modal.record.google_calendar_id) {
+        const restored = await updateCalendarEventColor(modal.record.google_calendar_id,modal.record.google_event_id,GCAL_COLOR_BY_STATUS[modal.record.status])
+        if (!restored) throw new Error('No se guardó el estado y no se pudo restaurar el color. Revisa la conexión y vuelve a intentarlo.')
+      }
+    }
     if (modal.record.google_event_id && modal.record.google_calendar_id) {
       const calendarUpdated = await updateCalendarEventColor(
         modal.record.google_calendar_id,
@@ -114,9 +118,12 @@ export function DashboardPage() {
     }
 
     if (modal.target === 'cancelled') {
-      await actions.cancelRecord(modal.record.id, extra?.reason)
+      const result = await actions.cancelRecord(modal.record.id, extra?.reason)
+      if (result.error) { await restoreColor(); throw new Error('No se guardó el cambio. Inténtalo de nuevo.') }
     } else {
-      await actions.updateStatus(modal.record.id, modal.target)
+      const result = await actions.updateStatus(modal.record.id, modal.target)
+      if (result.error) { await restoreColor(); throw new Error('No se guardó el cambio. Inténtalo de nuevo.') }
+      if (result.warning) setSyncError(result.warning)
     }
     setModal(null)
     refresh()
@@ -155,6 +162,7 @@ export function DashboardPage() {
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
       )}
 
+      {syncError && <div role="alert" className="rounded-2xl border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">{syncError}<button className="ml-3 underline" onClick={() => { if (settings?.selected_calendar_id) void syncPendingMaintenances(settings.selected_calendar_id).then(() => { syncingPending.current.clear(); setSyncError(null); setRetry(value => value + 1); void refresh() }).catch(error => setSyncError(error.message)) }}>Reintentar sincronización</button></div>}
       {/* Stats grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Clientes activos" value={clients.length} Icon={Users} color="text-primary-600" />
@@ -234,7 +242,7 @@ export function DashboardPage() {
         <MaintenanceMonth year={year} month={month} records={records} />
         <section className="rounded-2xl border border-primary-200 bg-primary-50 p-5">
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-secondary">Servicios realizados</p>
-          <p className="mt-3 text-3xl font-extrabold tracking-tight text-gray-900">${records.filter(record => record.status === 'completed').reduce((sum, record) => sum + (record.price ?? 0), 0).toFixed(2)}</p>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-gray-900">${stats.totalRevenue.toFixed(2)}</p>
           <p className="mt-2 text-xs leading-relaxed text-gray-500">Total de servicios completados del período seleccionado.</p>
         </section>
       </div>

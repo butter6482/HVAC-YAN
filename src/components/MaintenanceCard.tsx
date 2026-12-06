@@ -19,7 +19,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
   const nextStatuses: MaintenanceStatus[] = (() => {
     switch (record.status) {
       case 'pending':   return ['scheduled', 'completed', 'cancelled']
-      case 'scheduled': return ['completed', 'cancelled', 'pending']
+      case 'scheduled': return ['scheduled', 'completed', 'cancelled', 'pending']
       case 'cancelled': return ['pending']
       default:          return []
     }
@@ -39,7 +39,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
       </div>
 
       {/* Row 2: datos */}
-      <div className="flex items-center gap-4 text-xs text-gray-600">
+      <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600">
         <span className="flex items-center gap-1">
           <Calendar className="w-3.5 h-3.5" />
           {formatDateES(record.due_date)}
@@ -51,6 +51,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
         </span>
       </div>
 
+      {record.scheduled_at && <p className="text-xs text-gray-600">Llegada: {new Date(record.scheduled_at).toLocaleTimeString('es-PR', {timeZone:'America/Puerto_Rico',hour:'2-digit',minute:'2-digit'})} · {record.duration_hours ?? 1} h</p>}
       {/* Row 3: acciones */}
       <div className="flex items-center gap-2 pt-1">
         {/* Llamar */}
@@ -75,8 +76,9 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
 
         {/* Cambiar estado */}
         {nextStatuses.length > 0 && (
-          <div className="relative ml-auto">
+          <div className="relative ml-auto" onKeyDown={event => { if (event.key === 'Escape') setShowActions(false) }}>
             <button
+              aria-expanded={showActions}
               onClick={() => setShowActions(!showActions)}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary-600 text-xs font-medium text-white hover:bg-primary-700"
             >
@@ -96,7 +98,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
                       }}
                       className="w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 text-gray-700"
                     >
-                      {STATUS_LABELS[s]}
+                      {s === 'scheduled' && record.status === 'scheduled' ? 'Cambiar fecha y hora' : STATUS_LABELS[s]}
                     </button>
                   ))}
                 </div>

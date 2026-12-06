@@ -11,8 +11,12 @@ export default {
         surface: 'rgb(var(--surface) / <alpha-value>)',
         secondary: '#0891B2',
         accent: '#06B6D4',
-        light: '#F0F5FC',
-        dark: '#0B1120',
+        light: '#EEF4FA',
+        dark: '#081321',
+        glass: {
+          border: 'rgb(var(--glass-edge) / <alpha-value>)',
+          tint: 'rgb(var(--glass-tint) / <alpha-value>)',
+        },
         // Brand
         primary: {
           50:  'rgb(var(--primary-soft) / <alpha-value>)',
@@ -34,7 +38,13 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Manrope', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+      },
+      boxShadow: {
+        glass: 'var(--glass-shadow)',
+      },
+      backdropBlur: {
+        glass: '24px',
       },
     },
   },

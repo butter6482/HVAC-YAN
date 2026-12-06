@@ -18,9 +18,11 @@ export function LoginPage() {
     e.preventDefault()
     setLoading(true)
     setError(null)
-    const { error } = await signIn(email, password)
-    if (error) setError('Credenciales incorrectas. Verifica tu correo y contraseña.')
-    setLoading(false)
+    try {
+      const { error } = await signIn(email, password)
+      if (error) setError('No se pudo entrar. Verifica tus credenciales y conexión.')
+    } catch { setError('No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.') }
+    finally { setLoading(false) }
   }
 
   async function handleReset(e: React.FormEvent) {
@@ -63,10 +65,11 @@ export function LoginPage() {
 
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="login-email" className="block text-sm font-medium text-gray-700 mb-1">
                   Correo electrónico
                 </label>
                 <input
+                  id="login-email"
                   type="email"
                   required
                   autoComplete="email"
@@ -77,10 +80,11 @@ export function LoginPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1">
                   Contraseña
                 </label>
                 <input
+                  id="login-password"
                   type="password"
                   required
                   autoComplete="current-password"
@@ -130,10 +134,11 @@ export function LoginPage() {
             {!success && (
               <form onSubmit={handleReset} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label htmlFor="reset-email" className="block text-sm font-medium text-gray-700 mb-1">
                     Correo electrónico
                   </label>
                   <input
+                    id="reset-email"
                     type="email"
                     required
                     value={email}

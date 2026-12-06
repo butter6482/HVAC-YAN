@@ -1,185 +1,134 @@
-# HVAC Maintenance Manager
+# HVAC YAN
 
-Sistema de gestión de mantenimientos de aire acondicionado para pequeños negocios en Puerto Rico.
+Gestión de clientes y servicios HVAC en Puerto Rico. Producción: https://hvac-yan.vercel.app
 
-## Stack
+## Arquitectura real
 
-- **Frontend**: React 18 + Vite 5 + TypeScript 5 + Tailwind CSS 3
-- **Backend**: Supabase (PostgreSQL + Auth + Edge Functions)
-- **Calendario**: Google Calendar API (OAuth 2.0)
-- **Email**: Resend (3,000 emails/mes gratis)
-- **Deploy**: Cloudflare Pages
+React 18 + TypeScript, Vite 6, Tailwind 3, React Router 7 en modo SPA.
+Supabase Auth y PostgreSQL con RLS por propietario; cuatro Edge Functions Deno.
+Google Calendar OAuth con renovación de tokens en el servidor. Vercel publica la SPA mediante su integración Git con GitHub.
+Vitest, Playwright y PostgreSQL/WASM (PGlite) solo para desarrollo/pruebas.
 
----
+Los incrementos de Vite/Vitest/Router corrigen avisos de seguridad detectados por npm audit. No se cambió de framework ni se agregó un servicio de pago.
 
-## Requisitos
+## Desarrollo
 
-- Node.js 20+
-- Cuenta de [Supabase](https://supabase.com) (plan Free)
-- Proyecto en [Google Cloud Console](https://console.cloud.google.com) con Calendar API habilitada
-- Cuenta de [Cloudflare Pages](https://pages.cloudflare.com) (plan Free)
-- (Opcional) Cuenta de [Resend](https://resend.com) para reportes por email
+Node 24 LTS y npm. En Windows usa los ejecutables .cmd si PowerShell bloquea los wrappers .ps1; no necesitas debilitar la política del equipo.
 
----
-
-## Configuración inicial
-
-### 1. Clonar e instalar dependencias
-
-```bash
-git clone https://github.com/butter6482/HVAC-YAN.git
-cd HVAC-YAN
-npm install
+```powershell
+npm.cmd ci
+Copy-Item .env.example .env.local
+npm.cmd run dev
 ```
 
-### 2. Configurar Supabase
+Completa las tres variables públicas de [.env.example](.env.example):
+VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_GOOGLE_CLIENT_ID.
+No uses la clave service_role, client_secret ni refresh tokens en variables VITE_*: Vite las incluye en el navegador.
+El acceso público no permite crear cuentas desde la app; crea/invita usuarios desde Supabase.
 
-1. Crea un proyecto en [app.supabase.com](https://app.supabase.com)
-2. En **SQL Editor**, ejecuta en orden:
-   - `supabase/migrations/001_initial_schema.sql`
-   - `supabase/migrations/002_rls_policies.sql`
-3. En **Authentication → Providers**, desactiva "Email confirmations" si deseas
-4. Copia tu **URL** y **anon key** de **Settings → API**
+## Flujos y reglas
 
-### 3. Crear usuario administrador
+- Cliente: nombre, teléfono, cantidad y frecuencia requeridos; email, dirección, notas y precio opcionales.
+- Se elige **último** o **próximo** mantenimiento. Solo una fecha es editable; la otra se calcula con meses de calendario.
+- El cliente y su primera visita se crean en una transacción. Un UUID por formulario permite reintentar sin crear otro cliente.
+- Pendiente amarillo (Google color 5), confirmado azul (1), completado verde (2), cancelado rojo (4).
+- Una visita pendiente nueva se envía como evento de día completo. Al confirmar se pide fecha, llegada, duración (0.5–12 h en pasos de 30 min) y precio; se muestra la hora de fin.
+- Confirmados permiten **Estado → Cambiar fecha y hora**. Cambiar a pendiente conserva el evento y su hora, cambiando a amarillo.
+- Horario siempre America/Puerto_Rico (UTC−04:00), aunque el dispositivo use otra zona. Cruces de medianoche conservan la fecha final correcta.
+- Cambiar día completo ↔ horario borra explícitamente los campos incompatibles del PATCH.
+- Nuevos eventos usan ID derivado del mantenimiento. Un POST repetido con 409 repara el mismo evento mediante PATCH.
+- Un fallo de Google después de guardar el cliente muestra advertencia; no pide registrar el cliente otra vez.
+- Al completar se actualiza cliente, se crea la próxima visita atómicamente y se intenta enviarla al calendario.
+- Los ingresos mensuales suman solo completados por **completed_at en PR**, no por la fecha originalmente programada. Cada servicio tiene su precio.
+- Desactivar conserva historial. Reportes conservan registros de clientes inactivos; Inicio oculta sus visitas abiertas.
+- Ice Glass / Midnight Glass / Sistema se guardan en el navegador, con seguimiento del sistema, foco visible, ventanas accesibles y estilos sólidos al imprimir.
 
-Supabase está configurado con `enable_signup = false`. Crea el usuario manualmente:
+## Calendar: conexión y teléfono
 
-```sql
--- En el SQL Editor de Supabase
-SELECT supabase_admin.create_user(
-  '{"email": "tu@email.com", "password": "contraseña-segura", "email_confirm": true}'
-);
+En Configuración conecta Google, luego **Verificar / elegir calendario**. La app verifica credenciales y lista calendarios con permiso de escritura; un ID guardado por sí solo no se presenta como conexión verificada.
+Selecciona el mismo calendario que tienes visible/sincronizado en Google Calendar del teléfono.
+Las citas sin hora aparecen arriba, como eventos de día completo. No se puede comprobar desde esta app si el teléfono tiene desactivado un calendario.
+
+**Traer cambios de Google** actualiza fecha/hora/duración de eventos ya enlazados, solo del propietario autenticado. Eventos eliminados se marcan cancelados manteniendo el enlace, para no recrearlos silenciosamente.
+Los eventos personales no enlazados no se modifican. Una duración externa fuera de los intervalos admitidos produce error visible.
+Desconectar revoca las credenciales; no borra eventos existentes.
+Los eventos anteriores conservan su calendario original al seleccionar otro para nuevas citas.
+
+Google Cloud debe permitir:
+- https://hvac-yan.vercel.app/auth/google/callback
+- El callback exacto del entorno local/preview cuando se use OAuth allí.
+
+Supabase Auth debe permitir /reset-password en el origen utilizado. Nunca registres códigos OAuth ni tokens en consola.
+
+## Base de datos y funciones: despliegue manual
+
+Proyecto existente: mgydybjgeupywvvmoyot. No ejecutar seed ni crear clientes/eventos de prueba en producción.
+La migración V2 añade dirección opcional, duración, RPC atómica y verificación de propietario al completar; elimina acceso de usuarios a logs de automatización que contienen totales privados.
+No modifica migraciones históricas ni borra datos.
+
+```powershell
+supabase.cmd login
+supabase.cmd link --project-ref mgydybjgeupywvvmoyot
+supabase.cmd db push --remote --dry-run
+# Revisa que SOLO aparezcan las migraciones previstas, destino y SQL; después:
+supabase.cmd db push --remote
+supabase.cmd functions deploy google-auth calendar-sync daily-check monthly-report --remote=mgydybjgeupywvvmoyot --use-api --no-verify-jwt
 ```
 
-O desde **Authentication → Users → Add user** en el dashboard.
+Se conserva verify_jwt=false del despliegue existente: google-auth/calendar-sync validan el JWT con auth.getUser dentro de la función; los jobs requieren la clave de servicio. No son endpoints sin autenticación.
+No uses --prune. CI nunca aplica migraciones, ejecuta cron ni despliega funciones.
 
-### 4. Configurar Google Cloud Console
+Para un proyecto **nuevo**, el baseline histórico tiene una constraint de execution_logs con expresión inválida en CREATE TABLE. El proyecto existente usa la equivalente job_date. No ejecutar ese baseline sin revisión en un proyecto vacío; obtener primero un baseline SQL válido del esquema desplegado y reconciliar su historial manualmente. La suite PGlite adapta esa única diferencia en memoria y no pretende certificar un bootstrap Supabase completo.
 
-1. Crea un proyecto en [console.cloud.google.com](https://console.cloud.google.com)
-2. Habilita **Google Calendar API**
-3. En **Credentials → OAuth 2.0 Client IDs**, crea una credencial tipo "Web application"
-4. Agrega estos orígenes autorizados:
-   - `http://localhost:5173` (desarrollo)
-   - `https://tu-dominio.pages.dev` (producción)
-5. Agrega estos URIs de redirección:
-   - `http://localhost:5173/settings` (desarrollo)
-   - `https://tu-dominio.pages.dev/settings` (producción)
-6. Copia el **Client ID** y el **Client Secret**
+## Secretos y automatización
 
-### 5. Variables de entorno
+Solo en Supabase Secrets:
+- GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET.
+- SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los proporciona Supabase.
+- RESEND_API_KEY y REPORT_FROM_EMAIL únicamente si se desea email; no hacen falta para ver/imprimir reportes en la app. El remitente debe estar autorizado por el proveedor.
 
-Crea un archivo `.env` basado en `.env.example`:
+Cron existente: daily-check diario; monthly-report el día 1 a las 11:00 UTC (7 a. m. PR).
+daily-check conserva visitas abiertas, incluso vencidas. monthly-report calcula el **mes anterior y cada propietario por separado**, escapa HTML y verifica el envío. Usa una clave de idempotencia por usuario/mes y logs de éxito; no promete entrega al buzón.
+Si falta RESEND_API_KEY el job devuelve skipped, no un falso éxito de envío. Actualmente esa clave no está configurada.
+No se envían recordatorios por WhatsApp/SMS: los enlaces abren la conversación/llamada del usuario.
 
-```bash
-cp .env.example .env
+## Verificación reproducible
+
+```powershell
+npm.cmd ci
+npm.cmd run lint
+npm.cmd test
+npm.cmd run test:db
+npm.cmd audit --audit-level=high
+npm.cmd run build
+npx.cmd playwright install chromium
+npm.cmd run test:e2e
 ```
 
-Edita `.env`:
-```
-VITE_SUPABASE_URL=https://xxxx.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-VITE_GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
-```
+lint es el chequeo TypeScript estricto existente (no se presenta como ESLint).
+test:db usa PostgreSQL/WASM temporal, prueba la migración/RLS/RPC y nunca conecta al servidor.
+test:e2e inicia un servidor separado con host Supabase ficticio; intercepta Auth, PostgREST, Edge y Google, bloquea service workers y cualquier destino inesperado.
+Cubre las cuatro pantallas a 360/390/768/1024/1440/1920 en claro/oscuro, sistema/reduced-motion, confirmación/reprogramación/estados/precio, fallos, dirección opcional, teclado, preferencias y print.
+Capturas y trazas quedan en artifacts/ y test-results/, ignorados por Git. No son pruebas de entrega a un teléfono.
 
-### 6. Configurar secretos en Supabase Edge Functions
+El smoke opcional scripts/smoke-readonly.mjs requiere variables SMOKE_EMAIL/SMOKE_PASSWORD y VITE_* en el entorno; inicia sesión, lee datos propios/lista Google/eventos existentes y cierra solo esa sesión. No guarda credenciales, crea visitas ni envía correos. No lo ejecuta CI.
 
-```bash
-supabase secrets set GOOGLE_CLIENT_ID=tu-client-id
-supabase secrets set GOOGLE_CLIENT_SECRET=tu-client-secret
-supabase secrets set RESEND_API_KEY=re_xxxx   # opcional
-```
+## CI/CD y protección
 
-### 7. Deploy de Edge Functions
+[CI](.github/workflows/ci.yml) corre en push main, PR a main y manual: Node 24 LTS, npm ci, TypeScript, Vitest, PostgreSQL aislado, audit, build y Chromium. Permisos contents:read, timeout y cancelación de runs antiguos. El artefacto dist usa claves ficticias; **no es el deploy de producción**.
 
-```bash
-supabase functions deploy google-auth
-supabase functions deploy daily-check
-supabase functions deploy monthly-report
-supabase functions deploy calendar-sync
-```
+Vercel ya está conectado a este repositorio y main. No se añade un segundo publicador.
+main está protegido: requiere PR y el check **Quality checks**, con rama actualizada antes del merge, incluso para administradores. Force-push y borrado desactivados. Los previews pueden construirse en paralelo a CI.
+La integración Git de Vercel NO espera por sí sola a GitHub Actions cuando alguien hace push directo a main. Si se permite ese bypass, configurar [Deployment Checks](https://vercel.com/docs/deployment-checks) en Vercel o eliminar el bypass; no afirmar que existe un bloqueo que no está configurado.
+No hacen falta secretos de despliegue de Vercel en GitHub Actions para esta arquitectura.
 
-### 8. Configurar Cron Jobs (opcional)
+Variables públicas de producción se configuran en Vercel; secretos de servidor solo en Supabase. Para revertir frontend, usar rollback de Vercel a un deployment conocido; para SQL no borrar columnas/datos, preparar una migración correctiva revisada.
 
-En el **SQL Editor** de Supabase, ejecuta `supabase/migrations/003_cron_jobs.sql` después de habilitar la extensión `pg_cron` en **Database → Extensions**.
+## Problemas comunes
 
----
-
-## Desarrollo local
-
-```bash
-npm run dev
-```
-
-La app estará disponible en `http://localhost:5173`.
-
-### Ejecutar tests
-
-```bash
-npm test
-```
-
----
-
-## Deploy en Cloudflare Pages
-
-1. Conecta el repositorio en [pages.cloudflare.com](https://pages.cloudflare.com)
-2. Configura el build:
-   - **Framework preset**: Vite
-   - **Build command**: `npm run build`
-   - **Output directory**: `dist`
-3. Agrega las variables de entorno en **Settings → Environment variables**:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-   - `VITE_GOOGLE_CLIENT_ID`
-
----
-
-## Estructura del proyecto
-
-```
-src/
-├── components/     # StatusBadge, ClientForm, MaintenanceCard, etc.
-├── hooks/          # useAuth, useClients, useMaintenanceRecords, useSettings
-├── lib/            # supabase.ts (cliente)
-├── pages/          # Dashboard, Clientes, Reportes, Configuración
-├── services/       # calendarService.ts (Google Calendar)
-├── types/          # Tipos TypeScript y constantes
-└── utils/          # maintenance.ts, format.ts, pwa.ts
-
-supabase/
-├── functions/      # Edge Functions (Deno)
-│   ├── google-auth/
-│   ├── daily-check/
-│   ├── monthly-report/
-│   └── calendar-sync/
-└── migrations/     # SQL: schema, RLS, cron jobs
-```
-
----
-
-## Límites del plan gratuito
-
-| Servicio | Límite |
-|----------|--------|
-| Supabase DB | 500 MB |
-| Supabase Edge Functions | 500K invocaciones/mes |
-| Supabase Auth | 50K usuarios activos |
-| Resend | 3,000 emails/mes |
-| Cloudflare Pages | 500 builds/mes |
-| Google Calendar API | 1M requests/día |
-
----
-
-## Seguridad
-
-- `service_role` key de Supabase **nunca** se expone al frontend
-- Refresh tokens de Google guardados exclusivamente en la tabla `google_credentials` con RLS `ALL USING (false)` — solo accesibles por Edge Functions
-- Verificación de `state` en el flujo OAuth para prevenir CSRF
-- Renovación automática de access tokens con 5 minutos de margen
-
----
-
-## Licencia
-
-MIT
+- **Pantalla blanca:** confirmar variables públicas y build de Vercel; recargar para actualizar bundles/SW. La SPA tiene rewrites para rutas directas, fallback de configuración y ErrorBoundary. Sin sesión debe mostrar login.
+- **Invalid start time:** verificar fecha/hora válidas y conversión día completo → horario; no enviar simultáneamente date y dateTime. Los errores se traducen al español.
+- **No veo la cita:** verificar cuenta/calendario, fecha PR, sección de día completo y aviso de sincronización. Reintentar usa el mismo ID. No reconectar a ciegas ni crear el cliente otra vez.
+- **Cambios no guardados:** no se muestra Guardado si Supabase devolvió error; revisar sesión/red y reintentar.
+- **Reporte no llega:** revisar RESEND_API_KEY, remitente, report_email, preferencia y logs de ejecución del usuario/mes.
+- **PowerShell bloquea scripts:** usar npm.cmd/supabase.cmd, sin cambiar políticas globales.

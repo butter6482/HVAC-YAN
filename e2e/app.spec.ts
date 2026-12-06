@@ -1,0 +1,252 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// All auth, database, Edge Function and Calendar requests are intercepted.
+// No credentials, fixtures, mutations or messages reach a real project.
+async function fixture(page: Page, loggedIn = true) {
+  const userId = '11111111-1111-4111-8111-111111111111'
+  const client = {id:'22222222-2222-4222-8222-222222222222',user_id:userId,full_name:'Cliente de prueba local',phone:'7875550000',email:null,address:null,equipment_count:2,maintenance_frequency_months:3,last_maintenance_date:'2026-09-07',next_maintenance_date:'2026-12-07',is_active:true,notes:null}
+  const record = {id:'33333333-3333-4333-8333-333333333333',client_id:client.id,due_date:'2026-12-07',status:'pending',scheduled_at:null as string|null,completed_at:null as string|null,price:125.5,duration_hours:1,google_event_id:'fixture-event',google_calendar_id:'fixture-calendar',client}
+  const settings = {id:'44444444-4444-4444-8444-444444444444',user_id:userId,business_name:'HVAC local',selected_calendar_id:'fixture-calendar',monthly_report_enabled:true,report_email:'local@example.test',timezone:'America/Puerto_Rico',reminder_days:[7,1]}
+  const user = {id:userId,email:'local@example.test',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-01-01T00:00:00Z'}
+  const token = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({sub:userId,exp:4102444800,aud:'authenticated',role:'authenticated'})).toString('base64url')}.fixture`
+  const session = {access_token:token,refresh_token:'fixture-refresh',token_type:'bearer',expires_in:3600,expires_at:4102444800,user}
+  const googleWrites: {method:string;body:any}[] = []
+  const dbWrites: {path:string;body:any}[] = []
+  const violations: string[] = []
+  let failDb = false, failGoogle = false, failSettings = false
+  await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'))
+  await page.addInitScript(({session,loggedIn}) => {
+    if (!localStorage.getItem('hvac-theme')) localStorage.setItem('hvac-theme','light')
+    if (loggedIn) localStorage.setItem('sb-qa-fixtures-auth-token',JSON.stringify(session))
+  },{session,loggedIn})
+  await page.route('**/*', async route => {
+    const request = route.request(), url = new URL(request.url()), method = request.method()
+    const body = request.postDataJSON?.() ?? null
+    const json = (data:unknown,status=200) => route.fulfill({status,contentType:'application/json',body:JSON.stringify(data),headers:{'Access-Control-Allow-Origin':'*'}})
+    if (url.hostname === '127.0.0.1') return route.continue()
+    if (method === 'OPTIONS') return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}})
+    if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') return route.abort()
+    if (url.hostname === 'www.googleapis.com') {
+      if (method !== 'GET') googleWrites.push({method,body})
+      if (failGoogle) return json({error:{message:'Invalid start time.'}},400)
+      return json({id:body?.id ?? 'fixture-event',start:body?.start,end:body?.end})
+    }
+    if (url.hostname !== 'qa-fixtures.supabase.co') { violations.push(request.url()); return route.abort() }
+    if (url.pathname.includes('/auth/v1/logout')) return json({})
+    if (url.pathname.includes('/auth/v1/token')) return json(session)
+    if (url.pathname.includes('/auth/v1/user')) return json(user)
+    if (url.pathname.includes('/functions/v1/google-auth')) {
+      if (url.searchParams.get('action') === 'calendars') return json({calendars:[{id:'fixture-calendar',summary:'Calendario local',primary:true}]})
+      return json({access_token:'fixture-google-token',ok:true})
+    }
+    if (url.pathname.includes('/functions/v1/calendar-sync')) return json({synced:1,missing:0})
+    if (url.pathname.endsWith('/rpc/complete_maintenance')) { dbWrites.push({path:url.pathname,body}); if(failDb) return json({message:'fixture write failed'},500); record.status='completed';record.completed_at='2026-12-06T12:00:00Z';return json(record) }
+    if (url.pathname.endsWith('/rpc/create_client_with_maintenance')) { dbWrites.push({path:url.pathname,body});return json({client:{...client,...body.p_client,id:body.p_request_id},maintenance:{...record,id:'55555555-5555-4555-8555-555555555555',google_event_id:null}}) }
+    if (url.pathname.endsWith('/clients')) {
+      if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});Object.assign(client,body);return json(null)}
+      if (url.searchParams.get('is_active') === 'eq.true' && !client.is_active) return json([])
+      return json([client])
+    }
+    if (url.pathname.endsWith('/settings')) {
+      if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});if(failSettings) return json({message:'fixture settings failure'},500); Object.assign(settings,body);return json(null)}
+      return json(settings)
+    }
+    if (url.pathname.endsWith('/maintenance_records')) {
+      if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});if(failDb) return json({message:'fixture write failed'},500);Object.assign(record,body);return json(null)}
+      if (url.searchParams.get('status') === 'eq.pending' && record.status !== 'pending') return json([])
+      return json([record])
+    }
+    violations.push(request.url()); return route.abort()
+  })
+  return {record,googleWrites,dbWrites,violations,setFailDb:(value:boolean)=>{failDb=value},setFailGoogle:(value:boolean)=>{failGoogle=value},setFailSettings:(value:boolean)=>{failSettings=value}}
+}
+
+test('login renders without a session, including recovery', async ({page}) => {
+  await fixture(page,false)
+  await page.goto('/')
+  await expect(page.getByRole('heading',{name:'Iniciar sesión'})).toBeVisible()
+  await page.getByRole('button',{name:'Olvidé mi contraseña'}).click()
+  await expect(page.getByRole('heading',{name:'Recuperar contraseña'})).toBeVisible()
+})
+
+test('local auth login and password recovery route work', async ({page}) => {
+  await fixture(page,false)
+  await page.goto('/')
+  await page.getByLabel('Correo electrónico').fill('local@example.test')
+  await page.getByLabel('Contraseña',{exact:true}).fill('fixture-password')
+  await page.getByRole('button',{name:'Entrar',exact:true}).click()
+  await expect(page.getByRole('heading',{name:'Tu negocio, al día.'})).toBeVisible()
+  await page.goto('/reset-password')
+  await page.getByLabel('Contraseña (mínimo 8 caracteres)').fill('fixture-new-password')
+  await page.getByLabel('Repite la contraseña').fill('fixture-new-password')
+  await page.getByRole('button',{name:'Guardar contraseña'}).click()
+  await expect(page.getByRole('heading',{name:'Configuración',exact:true})).toBeVisible()
+})
+
+test('search, edit, details and deactivation preserve a client history',async({page})=>{
+  const state = await fixture(page)
+  await page.goto('/clientes')
+  await page.getByLabel('Buscar clientes').fill('does not exist')
+  await expect(page.getByText('Sin resultados para esa búsqueda')).toBeVisible()
+  await page.getByLabel('Buscar clientes').fill('')
+  await page.getByRole('button',{name:'Editar',exact:true}).click()
+  await page.getByRole('dialog').getByLabel('Dirección').fill('')
+  await page.getByRole('dialog').getByLabel('Nombre completo').fill('Cliente actualizado local')
+  await page.getByRole('button',{name:'Guardar cambios'}).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await page.getByRole('button',{name:/Cliente actualizado local/}).click()
+  await expect(page.getByRole('heading',{name:'Cliente actualizado local',exact:true})).toBeVisible()
+  await expect(page.getByText('Sin dirección')).toBeVisible()
+  await page.getByRole('button',{name:'Volver a clientes'}).click()
+  await page.getByRole('button',{name:'Desactivar',exact:true}).click()
+  await page.getByRole('dialog').getByRole('button',{name:'Desactivar',exact:true}).click()
+  await expect(page.getByText('Aún no hay clientes registrados')).toBeVisible()
+  expect(state.dbWrites.find(write=>write.body?.is_active===false)).toBeTruthy()
+  expect(state.dbWrites.every(write=>write.path!== '/delete')).toBe(true)
+})
+
+test('cancellation failure restores the previous color and does not report success',async({page})=>{
+  const state = await fixture(page)
+  await page.goto('/')
+  await page.getByRole('button',{name:'Estado',exact:true}).click()
+  await page.getByRole('button',{name:'Cancelado',exact:true}).click()
+  state.setFailDb(true)
+  await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click()
+  await expect(page.getByRole('alert')).toContainText('No se guardó')
+  expect(state.googleWrites.at(-1)?.body.colorId).toBe('5')
+  expect(state.record.status).toBe('pending')
+  state.setFailDb(false)
+  await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  expect(state.record.status).toBe('cancelled')
+  expect(state.googleWrites.at(-1)?.body.colorId).toBe('4')
+})
+
+for (const width of [360,390,768,1024,1440,1920]) {
+  for (const theme of ['light','dark'] as const) {
+    test(`all screens fit ${width}px / ${theme}`, async ({page}) => {
+      const state = await fixture(page)
+      await page.setViewportSize({width,height:900})
+      await page.goto('/')
+      await expect(page.getByRole('heading',{name:'Tu negocio, al día.'})).toBeVisible()
+      await page.getByLabel('Tema de apariencia').selectOption(theme)
+      for (const [path,title] of [['/','Tu negocio, al día.'],['/clientes','Tus clientes'],['/reportes','Reporte mensual'],['/config','Configuración']]) {
+        await page.goto(path)
+        await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible()
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        if (width === 390 || width === 1440) await page.screenshot({path:`artifacts/${path.replaceAll('/','') || 'dashboard'}-${width}-${theme}.png`,fullPage:true,animations:'disabled'})
+        expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark')
+      }
+      await page.screenshot({path:`artifacts/qa-${width}-${theme}.png`,fullPage:true,animations:'disabled'})
+      expect(state.violations).toEqual([])
+    })
+  }
+}
+
+test('confirm, reprogram, pending and completed update one linked Google event', async ({page}) => {
+  const state = await fixture(page)
+  await page.goto('/')
+  await page.getByRole('button',{name:'Estado',exact:true}).click()
+  await page.getByRole('button',{name:'Confirmado',exact:true}).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Hora de llegada').fill('23:30')
+  await dialog.getByLabel('Duración (horas)').fill('2.5')
+  await dialog.getByLabel('Precio del servicio').fill('175.25')
+  await expect(dialog).toContainText('2026-12-08 · 02:00')
+  await dialog.getByRole('button',{name:'Confirmar cita'}).click()
+  await expect(dialog).not.toBeVisible()
+  expect(state.record.scheduled_at).toBe('2026-12-07T23:30:00-04:00')
+  expect(state.record.duration_hours).toBe(2.5)
+  expect(state.googleWrites[0].body.start).toEqual({date:null,dateTime:'2026-12-07T23:30:00-04:00',timeZone:'America/Puerto_Rico'})
+  await page.getByRole('button',{name:'Estado',exact:true}).click()
+  await page.getByRole('button',{name:'Cambiar fecha y hora'}).click()
+  await expect(dialog.getByLabel('Hora de llegada')).toHaveValue('23:30')
+  await expect(dialog.getByLabel('Duración (horas)')).toHaveValue('2.5')
+  await dialog.getByLabel('Hora de llegada').fill('10:00')
+  await dialog.getByRole('button',{name:'Confirmar cita'}).click()
+  await expect(dialog).not.toBeVisible()
+  await page.getByRole('button',{name:'Estado',exact:true}).click()
+  await page.getByRole('button',{name:'Pendiente',exact:true}).click()
+  await dialog.getByRole('button',{name:'Confirmar',exact:true}).click()
+  await expect(dialog).not.toBeVisible()
+  expect(state.googleWrites.at(-1)?.body.colorId).toBe('5')
+  await page.getByRole('button',{name:'Estado',exact:true}).click()
+  await page.getByRole('button',{name:'Completado',exact:true}).click()
+  await dialog.getByRole('button',{name:'Confirmar',exact:true}).click()
+  await expect(dialog).not.toBeVisible()
+  expect(state.googleWrites.at(-1)?.body.colorId).toBe('2')
+  expect(state.googleWrites.every(write => write.method === 'PATCH')).toBe(true)
+  expect(state.record.status).toBe('completed')
+  await page.goto('/reportes')
+  await expect(page.getByText('$175.25').first()).toBeVisible()
+  expect(state.violations).toEqual([])
+})
+
+test('Google and database failures remain visible without false success', async ({page}) => {
+  const state = await fixture(page)
+  await page.goto('/')
+  await page.getByRole('button',{name:'Estado',exact:true}).click()
+  await page.getByRole('button',{name:'Confirmado',exact:true}).click()
+  state.setFailGoogle(true)
+  await page.getByRole('button',{name:'Confirmar cita'}).click()
+  await expect(page.getByRole('alert')).toContainText('hora')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  state.setFailGoogle(false);state.setFailDb(true)
+  await page.getByRole('button',{name:'Confirmar cita'}).click()
+  await expect(page.getByRole('alert')).toContainText('no se pudo guardar')
+  expect(state.record.status).toBe('pending')
+  state.setFailDb(false)
+  await page.getByRole('button',{name:'Confirmar cita'}).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  expect(state.googleWrites.every(write => write.method === 'PATCH')).toBe(true)
+})
+
+test('optional address, exclusive date inputs, focus trap and escaped modal', async ({page}) => {
+  const state = await fixture(page)
+  await page.goto('/clientes')
+  await page.getByRole('button',{name:'Nuevo',exact:true}).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio',{name:'Próximo mantenimiento',exact:true}).check()
+  await expect(dialog.locator('#client-last-date')).toBeDisabled()
+  await expect(dialog.locator('#client-field-7')).toBeEnabled()
+  await dialog.getByLabel('Nombre completo').fill('Cliente sin dirección')
+  await dialog.getByLabel('Teléfono').fill('7875550002')
+  await dialog.locator('#client-field-7').fill('2026-12-08')
+  await dialog.getByRole('button',{name:'Registrar cliente'}).focus()
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('button',{name:'Cerrar ventana'})).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).not.toBeVisible()
+  await expect(page.getByRole('button',{name:'Nuevo',exact:true})).toBeFocused()
+  await page.getByRole('button',{name:'Nuevo',exact:true}).click()
+  await dialog.getByLabel('Nombre completo').fill('Cliente sin dirección')
+  await dialog.getByLabel('Teléfono').fill('7875550002')
+  await dialog.getByRole('button',{name:'Registrar cliente'}).click()
+  await expect(dialog).not.toBeVisible()
+  expect(state.dbWrites.find(write => write.path.includes('create_client'))?.body.p_client.address).toBeNull()
+  expect(state.googleWrites.at(-1)?.body.colorId).toBe('5')
+  expect(state.googleWrites.at(-1)?.body.location).toBeUndefined()
+})
+
+test('settings verify calendar, clear email, report errors, and system theme follows OS', async ({page}) => {
+  const state = await fixture(page)
+  await page.goto('/config')
+  await page.getByLabel('Tema de apariencia').first().selectOption('system')
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'})
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  await page.getByRole('button',{name:'Verificar / elegir calendario'}).click()
+  await expect(page.getByLabel('Calendario para nuevas citas')).toHaveValue('fixture-calendar')
+  await page.getByLabel('Correo para reportes').fill('')
+  state.setFailSettings(true)
+  await page.getByRole('button',{name:'Guardar cambios'}).click()
+  await expect(page.getByRole('alert')).toContainText('No se guardaron')
+  state.setFailSettings(false)
+  await page.getByRole('button',{name:'Guardar cambios'}).click()
+  await expect(page.getByRole('status')).toHaveText('Cambios guardados.')
+  expect(state.dbWrites.at(-1)?.body.report_email).toBeNull()
+  await page.goto('/reportes')
+  await page.emulateMedia({media:'print'})
+  await expect(page.locator('.app-header')).not.toBeVisible()
+  expect(await page.locator('.app-shell').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)')
+})

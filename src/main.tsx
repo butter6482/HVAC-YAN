@@ -4,10 +4,11 @@ import App from './App'
 import './index.css'
 import { registerServiceWorker } from './utils/pwa'
 import { ThemeProvider } from './components/ThemeProvider'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ThemeProvider><App /></ThemeProvider>
+    <ThemeProvider><ErrorBoundary><App /></ErrorBoundary></ThemeProvider>
   </React.StrictMode>,
 )
 

@@ -7,6 +7,8 @@ import { LoadingSpinner } from '@/components/LoadingSpinner'
 import type { MaintenanceStatus } from '@/types'
 import { formatDateES, isOverdue } from '@/utils/maintenance'
 import { monthName, yearOptions } from '@/utils/format'
+import { completedRevenue } from '@/utils/clients'
+import { puertoRicoDate } from '../../supabase/functions/_shared/report'
 
 export function ReportsPage() {
   const now = new Date()
@@ -14,10 +16,10 @@ export function ReportsPage() {
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [filterStatus, setFilterStatus] = useState<MaintenanceStatus | 'all'>('all')
 
-  const { records, loading } = useMaintenanceByMonth(year, month)
+  const { records, loading, error } = useMaintenanceByMonth(year, month)
   const { clients } = useClients()
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = puertoRicoDate(new Date())
 
   const filtered = filterStatus === 'all'
     ? records
@@ -31,7 +33,7 @@ export function ReportsPage() {
     cancelled: records.filter(r => r.status === 'cancelled').length,
     overdue:   records.filter(r => (r.status === 'pending' || r.status === 'scheduled') && r.due_date < today).length,
     totalEquipment: records.reduce((s, r) => s + (r.client?.equipment_count ?? 0), 0),
-    totalRevenue: records.filter(r => r.status === 'completed').reduce((s, r) => s + (r.price ?? 0), 0),
+    totalRevenue: completedRevenue(records),
   }
 
   const prevMonth = () => {
@@ -59,8 +61,9 @@ export function ReportsPage() {
       </div>
 
       {/* Navegación de mes */}
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">No se pudo cargar el reporte: {error}</p>}
       <div className="flex items-center justify-between bg-white rounded-xl border border-gray-100 p-3">
-        <button onClick={prevMonth} className="p-2 rounded-lg hover:bg-gray-100">
+        <button aria-label="Mes anterior" onClick={prevMonth} className="p-2 rounded-lg hover:bg-gray-100">
           <ChevronLeft className="w-4 h-4 text-gray-600" />
         </button>
         <div className="flex items-center gap-3">
@@ -68,6 +71,7 @@ export function ReportsPage() {
             {monthName(month)} {year}
           </span>
           <select
+            aria-label="Año del reporte"
             value={year}
             onChange={e => setYear(Number(e.target.value))}
             className="text-sm border border-gray-200 rounded-lg px-2 py-1"
@@ -75,7 +79,7 @@ export function ReportsPage() {
             {yearOptions().map(y => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
-        <button onClick={nextMonth} className="p-2 rounded-lg hover:bg-gray-100">
+        <button aria-label="Mes siguiente" onClick={nextMonth} className="p-2 rounded-lg hover:bg-gray-100">
           <ChevronRight className="w-4 h-4 text-gray-600" />
         </button>
       </div>
@@ -106,6 +110,7 @@ export function ReportsPage() {
         {(['all', 'pending', 'scheduled', 'completed', 'cancelled'] as const).map(s => (
           <button
             key={s}
+            aria-pressed={filterStatus === s}
             onClick={() => setFilterStatus(s)}
             className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border ${
               filterStatus === s

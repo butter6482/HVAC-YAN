@@ -25,7 +25,7 @@ export function useAuth(): AuthState & AuthActions {
     // Sesión inicial
     supabase.auth.getSession().then(({ data: { session } }) => {
       setState({ user: session?.user ?? null, session, loading: false })
-    })
+    }).catch(() => setState({user:null,session:null,loading:false}))
 
     // Escuchar cambios de sesión
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -41,7 +41,8 @@ export function useAuth(): AuthState & AuthActions {
   }, [])
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut()
+    const { error } = await supabase.auth.signOut({scope:'local'})
+    if (error) throw new Error('No se pudo cerrar sesión. Inténtalo de nuevo.')
   }, [])
 
   const resetPassword = useCallback(async (email: string) => {

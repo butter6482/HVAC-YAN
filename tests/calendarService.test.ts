@@ -1,0 +1,39 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+vi.mock('@/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({data:{session:{access_token:'test-session'}}}) } } }))
+import { createAllDayCalendarEvent, updateCalendarEvent } from '@/services/calendarService'
+
+afterEach(() => vi.unstubAllGlobals())
+describe('wire contract de Google Calendar (mock, no producción)', () => {
+  it('convierte un evento all-day con PATCH eliminando date, no solo agregando dateTime', async () => {
+    const fetcher = vi.fn().mockImplementation(async (url: string, options: RequestInit) => {
+      if (url.includes('google-auth')) return Response.json({access_token:'test-google'})
+      const body = JSON.parse(options.body as string)
+      // Google retains the original all-day date unless the patch explicitly clears it.
+      if (body.start.date !== null || body.end.date !== null) return Response.json({error:{message:'Invalid start time.'}}, {status:400})
+      expect(body.start.dateTime).toBe('2026-12-09T09:00:00-04:00')
+      expect(body.end.dateTime).toBe('2026-12-09T11:30:00-04:00')
+      expect(body.location).toBeNull()
+      return Response.json({id:'existing'})
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const result = await updateCalendarEvent({calendarId:'primary',eventId:'existing',title:'Mantenimiento',description:'Cliente',location:'',startDateTime:'2026-12-09T09:00:00',endDateTime:'2026-12-09T11:30:00'})
+    expect(result.ok).toBe(true)
+  })
+  it('reintentar creación después de HTTP 409 actualiza el mismo ID, sin duplicar', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json({access_token:'test-google'}))
+      .mockResolvedValueOnce(Response.json({error:{}},{status:409}))
+      .mockResolvedValueOnce(Response.json({id:'hvac11111111222233334444555555555555'}))
+    vi.stubGlobal('fetch', fetcher)
+    const params = {maintenanceId:'11111111-2222-3333-4444-555555555555',calendarId:'primary',title:'Visita',description:'Cliente',location:'',date:'2026-12-09',colorId:'5'}
+    const result = await createAllDayCalendarEvent(params)
+    expect(result.eventId).toBe('hvac11111111222233334444555555555555')
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    expect(fetcher.mock.calls[2][1].method).toBe('PATCH')
+  })
+  it('muestra error en español y no informa éxito si Google rechaza la hora', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({access_token:'test-google'})).mockResolvedValueOnce(Response.json({error:{message:'Invalid start time.'}},{status:400})))
+    const result = await updateCalendarEvent({calendarId:'primary',eventId:'existing',title:'Visita',description:'',location:'',startDateTime:'2026-12-09T09:00:00',endDateTime:'2026-12-09T10:00:00'})
+    expect(result.ok).toBe(false)
+    expect(result.error).toContain('Google rechazó la hora')
+  })
+})
