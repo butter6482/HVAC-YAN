@@ -46,6 +46,14 @@ interface EventParams {
 interface TimedEventParams extends EventParams { startDateTime: string; endDateTime: string }
 type EventResult = {eventId:string|null;error?:string}
 
+function eventReminders(colorId?: string) {
+  const inactive = colorId === GCAL_COLOR_BY_STATUS.completed || colorId === GCAL_COLOR_BY_STATUS.cancelled
+  return {useDefault:false,overrides:inactive ? [] : [
+    {method:'email',minutes:7 * 24 * 60},
+    {method:'popup',minutes:7 * 24 * 60},
+  ]}
+}
+
 function timedBounds(params: TimedEventParams) {
   const start = toGoogleCalendarDateTime(params.startDateTime)
   const end = toGoogleCalendarDateTime(params.endDateTime)
@@ -64,7 +72,7 @@ async function writeEvent(params: EventParams, bounds: object, eventId?: string)
     if (!token) return {eventId:null,error:'No hay conexión con Google Calendar. Conecta tu cuenta en Configuración.'}
     const id = eventId ?? (params.maintenanceId ? maintenanceEventId(params.maintenanceId) : undefined)
     const root = `${GCAL}/${encodeURIComponent(params.calendarId)}/events`
-    const fields = {summary:params.title,description:params.description,colorId:params.colorId,...bounds,
+    const fields = {summary:params.title,description:params.description,colorId:params.colorId,reminders:eventReminders(params.colorId),...bounds,
       ...(optionalAddress(params.location) ? {location:optionalAddress(params.location)} : eventId ? {location:null} : {})}
     const headers = {'Content-Type':'application/json',Authorization:`Bearer ${token}`}
     let res = await fetch(eventId ? `${root}/${encodeURIComponent(eventId)}` : root, {
@@ -103,7 +111,7 @@ export async function updateAllDayCalendarEvent(calendarId:string,eventId:string
     const token = await getAccessToken()
     if (!token) return false
     const res = await fetch(`${GCAL}/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`, {
-      method:'PATCH',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify(allDayBounds(date)),
+      method:'PATCH',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({...allDayBounds(date),reminders:eventReminders()}),
     })
     return res.ok
   } catch { return false }
@@ -114,7 +122,7 @@ export async function updateCalendarEventColor(calendarId:string,eventId:string,
     const token = await getAccessToken()
     if (!token) return false
     return (await fetch(`${GCAL}/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`, {
-      method:'PATCH',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({colorId}),
+      method:'PATCH',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({colorId,reminders:eventReminders(colorId)}),
     })).ok
   } catch { return false }
 }

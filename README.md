@@ -140,3 +140,9 @@ Apply `supabase/migrations/20261206131059_client_removal_options.sql` before rel
 Clients > Eliminar offers keep all, delete future / keep history (default), delete history / keep future, or delete all. Completed visits are always history; other visits use their scheduled instant, or the due date in Puerto Rico (today without an hour is future).
 Partial removal deactivates the client and retains its identity for the remaining visits and reports; delete all also removes the client row. Neither daily-check nor completing a retained visit creates new recurring visits for an inactive client.
 Database changes are atomic and owner-scoped. Calendar deletion runs after database success; external failures show a warning to remove the remaining Google events manually. This is not a distributed transaction.
+
+
+## Weekly reminders
+
+New Calendar events and rescheduled visits explicitly use email + popup reminders 10080 minutes (7 days) before the event starts. Status changes clear reminders for completed/cancelled visits and restore them for pending/scheduled visits. Reminder delivery is handled by Google Calendar, to the connected Google account (not report_email). Phone alerts require Calendar notifications and account sync enabled; these are not SMS or WhatsApp. No Resend key or new database migration is needed.
+Existing linked events require a one-time reminder-only backfill; changing application code does not retroactively modify Google events. Do not recreate events or send invitations for this backfill. Events created less than a week in advance cannot receive a reminder retroactively.

@@ -312,3 +312,25 @@ test('removal cancellation, database failure and Google warning',async({page})=>
   await expect(page.getByRole('dialog')).not.toBeVisible()
   await expect(page.getByRole('status')).toContainText('No se pudieron borrar 1 eventos')
 })
+
+
+test('weekly email and phone reminders follow creation, scheduling and cancellation',async({page})=>{
+  const state=await fixture(page)
+  const weekly={useDefault:false,overrides:[{method:'email',minutes:10080},{method:'popup',minutes:10080}]}
+  state.record.google_event_id=null as any
+  await page.goto('/')
+  await expect.poll(()=>state.googleWrites.filter(w=>w.method==='POST').length).toBe(1)
+  expect(state.googleWrites.find(w=>w.method==='POST')?.body.reminders).toEqual(weekly)
+  await page.getByRole('button',{name:'Estado',exact:true}).click()
+  await page.getByRole('button',{name:'Confirmado',exact:true}).click()
+  await page.getByRole('dialog').getByLabel('Fecha',{exact:true}).fill('2026-12-10')
+  await page.getByRole('dialog').getByLabel('Hora de llegada').fill('10:00')
+  await page.getByRole('button',{name:'Confirmar cita',exact:true}).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  expect(state.googleWrites.at(-1)?.body.reminders).toEqual(weekly)
+  await page.getByRole('button',{name:'Estado',exact:true}).click()
+  await page.getByRole('button',{name:'Cancelado',exact:true}).click()
+  await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  expect(state.googleWrites.at(-1)?.body.reminders).toEqual({useDefault:false,overrides:[]})
+})
