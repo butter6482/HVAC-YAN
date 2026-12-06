@@ -94,6 +94,41 @@ export async function createCalendarEvent(params: {
   return { eventId: event.id }
 }
 
+/** Actualiza un evento existente sin crear una segunda cita. */
+export async function updateCalendarEvent(params: {
+  calendarId: string
+  eventId: string
+  title: string
+  description: string
+  location: string
+  startDateTime: string
+  endDateTime: string
+  colorId?: string
+}): Promise<{ ok: boolean; error?: string }> {
+  const accessToken = await getAccessToken()
+  if (!accessToken) return { ok: false, error: 'No hay conexión con Google Calendar' }
+
+  const res = await fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(params.calendarId)}/events/${encodeURIComponent(params.eventId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({
+        summary: params.title,
+        description: params.description,
+        location: params.location,
+        colorId: params.colorId,
+        start: { dateTime: params.startDateTime, timeZone: 'America/Puerto_Rico' },
+        end: { dateTime: params.endDateTime, timeZone: 'America/Puerto_Rico' },
+      }),
+    },
+  )
+
+  if (res.ok) return { ok: true }
+  const err = await res.json().catch(() => ({}))
+  return { ok: false, error: err.error?.message ?? 'Error al actualizar evento' }
+}
+
 /** Actualiza el color / status de un evento existente */
 export async function updateCalendarEventColor(
   calendarId: string,

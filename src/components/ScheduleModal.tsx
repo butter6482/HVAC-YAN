@@ -5,7 +5,7 @@ import { formatDateES } from '@/utils/maintenance'
 
 interface Props {
   record: MaintenanceWithClient
-  onConfirm: (scheduledAt: string) => Promise<void>
+  onConfirm: (scheduledAt: string, durationHours: number) => Promise<void>
   onClose: () => void
 }
 
@@ -16,6 +16,7 @@ export default function ScheduleModal({ record, onConfirm, onClose }: Props) {
 
   const [date, setDate] = useState(defaultDate)
   const [time, setTime] = useState(defaultTime)
+  const [durationHours, setDurationHours] = useState(1)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -26,7 +27,7 @@ export default function ScheduleModal({ record, onConfirm, onClose }: Props) {
     try {
       // Construir ISO string en hora de Puerto Rico (UTC-4)
       const scheduledAt = `${date}T${time}:00`
-      await onConfirm(scheduledAt)
+      await onConfirm(scheduledAt, durationHours)
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al programar')
@@ -63,6 +64,22 @@ export default function ScheduleModal({ record, onConfirm, onClose }: Props) {
               type="date"
               value={date}
               onChange={e => setDate(e.target.value)}
+              required
+              className="input w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Duración (horas)
+            </label>
+            <input
+              type="number"
+              min="0.5"
+              max="12"
+              step="0.5"
+              value={durationHours}
+              onChange={e => setDurationHours(Number(e.target.value))}
               required
               className="input w-full"
             />

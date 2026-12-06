@@ -7,9 +7,11 @@ import { MaintenanceCard } from '@/components/MaintenanceCard'
 import { StatusModal } from '@/components/StatusModal'
 import ScheduleModal from '@/components/ScheduleModal'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
-import { createCalendarEvent } from '@/services/calendarService'
+import { createCalendarEvent, updateCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
+import { GCAL_COLOR_BY_STATUS } from '@/types'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { monthName } from '@/utils/format'
+import { addDurationToDateTime, calendarEventAction } from '@/utils/calendar'
 
 export function DashboardPage() {
   const now = new Date()
@@ -36,28 +38,39 @@ export function DashboardPage() {
     setModal({ record, target })
   }
 
-  async function handleScheduleConfirm(scheduledAt: string) {
+  async function handleScheduleConfirm(scheduledAt: string, durationHours: number) {
     if (!scheduleTarget) return
     const calendarId = settings?.selected_calendar_id
-    if (!calendarId) {
+    const eventCalendarId = scheduleTarget.google_calendar_id ?? calendarId
+    if (!eventCalendarId) {
       throw new Error('Conecta Google Calendar antes de confirmar este mantenimiento.')
     }
-
-    const end = new Date(new Date(scheduledAt).getTime() + 60 * 60 * 1000)
-      .toISOString().slice(0, 19) // +1 hora, sin Z (timezone se indica aparte)
-    const { eventId, error: calendarError } = await createCalendarEvent({
-      calendarId,
+    const end = addDurationToDateTime(scheduledAt, durationHours)
+    const eventData = {
+      calendarId: eventCalendarId,
       title: `Mantenimiento - ${scheduleTarget.client.full_name}`,
       description: `Mantenimiento de aire acondicionado\nDirección: ${scheduleTarget.client.address}`,
       location: scheduleTarget.client.address,
       startDateTime: scheduledAt,
       endDateTime: end,
-    })
-    if (calendarError || !eventId) {
-      throw new Error(calendarError ?? 'No se pudo crear el evento en Google Calendar.')
+      colorId: GCAL_COLOR_BY_STATUS.scheduled,
+    }
+    const eventAction = calendarEventAction(scheduleTarget.google_event_id, eventCalendarId)
+    let eventId = scheduleTarget.google_event_id
+    if (eventAction === 'update') {
+      const result = await updateCalendarEvent({ ...eventData, eventId: eventId! })
+      if (!result.ok) {
+        throw new Error(result.error ?? 'No se pudo actualizar el evento en Google Calendar.')
+      }
+    } else {
+      const result = await createCalendarEvent(eventData)
+      if (result.error || !result.eventId) {
+        throw new Error(result.error ?? 'No se pudo crear el evento en Google Calendar.')
+      }
+      eventId = result.eventId
     }
 
-    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId, calendarId)
+    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId!, eventCalendarId)
     if (error) throw new Error(error)
     setScheduleTarget(null)
     refresh()
@@ -65,6 +78,15 @@ export function DashboardPage() {
 
   async function handleModalConfirm(extra?: { reason?: string }) {
     if (!modal) return
+    if (modal.record.google_event_id && modal.record.google_calendar_id) {
+      const calendarUpdated = await updateCalendarEventColor(
+        modal.record.google_calendar_id,
+        modal.record.google_event_id,
+        GCAL_COLOR_BY_STATUS[modal.target],
+      )
+      if (!calendarUpdated) throw new Error('No se pudo actualizar el color en Google Calendar.')
+    }
+
     if (modal.target === 'cancelled') {
       await actions.cancelRecord(modal.record.id, extra?.reason)
     } else {
