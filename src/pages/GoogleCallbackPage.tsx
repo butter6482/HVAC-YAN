@@ -74,6 +74,18 @@ export function GoogleCallbackPage() {
         return
       }
 
+      // Fetch calendar list and auto-select the primary calendar
+      const calRes = await fetch(`${EDGE_URL}?action=calendars`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+      if (calRes.ok) {
+        const { calendars } = await calRes.json()
+        const primary = calendars?.find((c: { primary?: boolean; id: string }) => c.primary) ?? calendars?.[0]
+        if (primary?.id) {
+          await supabase.from('settings').update({ selected_calendar_id: primary.id }).eq('user_id', session.user.id)
+        }
+      }
+
       navigate('/config', { replace: true })
     }
 
