@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Search, Plus, Phone, MessageCircle, ChevronRight, UserX } from 'lucide-react'
-import { useClients } from '@/hooks/useClients'
+import { useClients, type ClientRemovalMode } from '@/hooks/useClients'
 import { ClientForm } from '@/components/ClientForm'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import type { Client, ClientFormData } from '@/types'
@@ -10,12 +10,15 @@ import { ClientDetailPage } from './ClientDetailPage'
 import { Modal } from '@/components/Modal'
 
 export function ClientsPage() {
-  const { clients, loading, error, createClient, updateClient, deactivateClient } = useClients(false)
+  const { clients, loading, error, createClient, updateClient, removeClient } = useClients(false)
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editClient, setEditClient] = useState<Client | null>(null)
   const [detailClient, setDetailClient] = useState<Client | null>(null)
   const [confirmDeactivate, setConfirmDeactivate] = useState<Client | null>(null)
+  const [removalMode,setRemovalMode] = useState<ClientRemovalMode>('future')
+  const [removing,setRemoving] = useState(false)
+  const [removalError,setRemovalError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   if (detailClient) {
@@ -57,9 +60,15 @@ export function ClientsPage() {
 
   async function handleDeactivate() {
     if (!confirmDeactivate) return
-    const result=await deactivateClient(confirmDeactivate.id)
-    if (result.error) setNotice(result.error)
-    else setConfirmDeactivate(null)
+    if (removing) return
+    setRemoving(true)
+    setRemovalError(null)
+    try {
+      const result=await removeClient(confirmDeactivate.id,removalMode)
+      if (result.error) setRemovalError(result.error)
+      else { setNotice(result.warning ?? null); setConfirmDeactivate(null) }
+    } catch { setRemovalError('No se pudo completar el borrado. Revisa la conexión e inténtalo de nuevo.') }
+    finally { setRemoving(false) }
   }
 
   if (loading) return <LoadingSpinner />
@@ -156,10 +165,10 @@ export function ClientsPage() {
                     Editar
                   </button>
                   <button
-                    onClick={() => setConfirmDeactivate(client)}
+                    onClick={() => { setRemovalMode('future'); setRemovalError(null); setConfirmDeactivate(client) }}
                     className="text-xs text-red-500 hover:underline"
                   >
-                    Desactivar
+                    Eliminar
                   </button>
                 </div>
               </div>
@@ -187,14 +196,29 @@ export function ClientsPage() {
 
       {/* Confirm deactivate */}
       {confirmDeactivate && (
-        <Modal title="Desactivar cliente" onClose={() => setConfirmDeactivate(null)}>
-          <div className="p-6">
-            <p className="text-sm text-gray-600 mb-5">
-              Se desactivará a <strong>{confirmDeactivate.full_name}</strong>. El historial se conservará.
-            </p>
+        <Modal title="Eliminar cliente" onClose={() => setConfirmDeactivate(null)} busy={removing}>
+          <div className="p-6 space-y-4">
+            <p className="text-sm text-gray-600">Se quitará a <strong>{confirmDeactivate.full_name}</strong> de tus clientes activos. ¿Qué quieres hacer con sus citas?</p>
+            <fieldset disabled={removing} className="space-y-2">
+              <legend className="sr-only">Citas del cliente</legend>
+              {([
+                ['keep','Conservar todas las citas'],
+                ['future','Borrar futuras y conservar historial'],
+                ['past','Borrar historial y conservar futuras'],
+                ['all','Borrar todas las citas'],
+              ] as const).map(([value,label]) => (
+                <label key={value} className="flex items-center gap-3 p-3 border border-gray-200 rounded-xl text-sm text-gray-900 cursor-pointer">
+                  <input type="radio" name="removal-mode" value={value} checked={removalMode===value} onChange={() => setRemovalMode(value)} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            <p className="text-xs text-gray-500">Las completadas siempre forman parte del historial. Las demás se clasifican por fecha y hora de Puerto Rico; las de hoy sin hora son futuras. Si conservas citas, se guardará su ficha para identificarlas, pero no se crearán nuevos mantenimientos automáticos.</p>
+            <p className="text-sm text-red-600">Las citas seleccionadas se borrarán también de Google Calendar. El borrado no se puede deshacer.</p>
+            {removalError && <p role="alert" className="text-sm text-red-600">{removalError}</p>}
             <div className="flex gap-3">
-              <button onClick={() => setConfirmDeactivate(null)} className="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium">Cancelar</button>
-              <button onClick={handleDeactivate} className="flex-1 py-2.5 bg-red-600 text-white rounded-xl text-sm font-semibold">Desactivar</button>
+              <button disabled={removing} onClick={() => setConfirmDeactivate(null)} className="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium">Cancelar</button>
+              <button disabled={removing} onClick={handleDeactivate} className="flex-1 py-2.5 bg-red-600 text-white rounded-xl text-sm font-semibold disabled:opacity-50">{removing ? 'Eliminando…' : 'Eliminar cliente'}</button>
             </div>
           </div>
         </Modal>

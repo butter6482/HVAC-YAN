@@ -2,10 +2,12 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Client, ClientFormData, ClientUpdate, MaintenanceRecord } from '@/types'
 import { calcNextMaintenanceDate } from '@/utils/maintenance'
-import { ensurePendingEvent, updateCalendarEvent, updateAllDayCalendarEvent } from '@/services/calendarService'
+import { ensurePendingEvent, updateCalendarEvent, updateAllDayCalendarEvent, deleteCalendarEvent } from '@/services/calendarService'
 import { optionalAddress, validPrice } from '@/utils/clients'
 import { addDurationToDateTime, puertoRicoInput } from '@/utils/calendar'
 import { GCAL_COLOR_BY_STATUS } from '@/types'
+
+export type ClientRemovalMode = 'keep' | 'future' | 'past' | 'all'
 
 export function useClients(includeInactive = false) {
   const [clients, setClients] = useState<Client[]>([])
@@ -85,10 +87,18 @@ export function useClients(includeInactive = false) {
     return {error:null,warning}
   },[clients,fetchClients])
 
-  const deactivateClient=useCallback(async(id:string)=>{
-    const {error}=await supabase.from('clients').update({is_active:false}).eq('id',id)
-    if (!error) await fetchClients()
-    return {error:error?.message ?? null}
+  const removeClient=useCallback(async(id:string,mode:ClientRemovalMode)=>{
+    const {data,error}=await supabase.rpc('remove_client',{p_client_id:id,p_mode:mode})
+    if (error) return {error:error.message}
+    let failed=0
+    for (const event of (data ?? []) as Pick<MaintenanceRecord,'google_calendar_id'|'google_event_id'>[]) {
+      if (!event.google_calendar_id || !event.google_event_id) continue
+      try {
+        if (!await deleteCalendarEvent(event.google_calendar_id,event.google_event_id)) failed++
+      } catch { failed++ }
+    }
+    await fetchClients()
+    return {error:null,warning:failed ? `Cliente eliminado de la lista. No se pudieron borrar ${failed} eventos de Google Calendar; elimínalos allí manualmente.` : undefined}
   },[fetchClients])
-  return {clients,loading,error,createClient,updateClient,deactivateClient,refreshClients:fetchClients}
+  return {clients,loading,error,createClient,updateClient,removeClient,refreshClients:fetchClients}
 }
