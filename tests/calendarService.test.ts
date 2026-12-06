@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({data:{session:{access_token:'test-session'}}}) } } }))
-import { createAllDayCalendarEvent, updateCalendarEvent } from '@/services/calendarService'
+import { createAllDayCalendarEvent, updateCalendarEvent, updateAllDayCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
 
 afterEach(() => vi.unstubAllGlobals())
 describe('wire contract de Google Calendar (mock, no producción)', () => {
@@ -35,5 +35,34 @@ describe('wire contract de Google Calendar (mock, no producción)', () => {
     const result = await updateCalendarEvent({calendarId:'primary',eventId:'existing',title:'Visita',description:'',location:'',startDateTime:'2026-12-09T09:00:00',endDateTime:'2026-12-09T10:00:00'})
     expect(result.ok).toBe(false)
     expect(result.error).toContain('Google rechazó la hora')
+  })
+})
+
+
+describe('weekly appointment reminders', () => {
+  const weekly={useDefault:false,overrides:[{method:'email',minutes:10080},{method:'popup',minutes:10080}]}
+  it('sends email and phone-popup reminders for new all-day visits',async()=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(Response.json({access_token:'test-google'})).mockResolvedValueOnce(Response.json({id:'new-event'}))
+    vi.stubGlobal('fetch',fetcher)
+    await createAllDayCalendarEvent({calendarId:'primary',date:'2027-01-10',title:'Visit',description:''})
+    expect(JSON.parse(fetcher.mock.calls[1][1].body).reminders).toEqual(weekly)
+  })
+  it('keeps weekly reminders when reprogramming a timed visit',async()=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(Response.json({access_token:'test-google'})).mockResolvedValueOnce(Response.json({id:'existing'}))
+    vi.stubGlobal('fetch',fetcher)
+    await updateCalendarEvent({calendarId:'primary',eventId:'existing',title:'Visit',description:'',startDateTime:'2027-01-10T09:00:00',endDateTime:'2027-01-10T10:00:00'})
+    expect(JSON.parse(fetcher.mock.calls[1][1].body).reminders).toEqual(weekly)
+  })
+  it('keeps weekly reminders when moving an all-day visit without metadata',async()=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(Response.json({access_token:'test-google'})).mockResolvedValueOnce(Response.json({id:'existing'}))
+    vi.stubGlobal('fetch',fetcher)
+    expect(await updateAllDayCalendarEvent('primary','existing','2027-01-10')).toBe(true)
+    expect(JSON.parse(fetcher.mock.calls[1][1].body).reminders).toEqual(weekly)
+  })
+  it.each(['2','4','1','5'])('disables completed/cancelled reminders and restores active reminders: %s',async colorId=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(Response.json({access_token:'test-google'})).mockResolvedValueOnce(Response.json({id:'existing'}))
+    vi.stubGlobal('fetch',fetcher)
+    await updateCalendarEventColor('primary','existing',colorId)
+    expect(JSON.parse(fetcher.mock.calls[1][1].body).reminders).toEqual(['2','4'].includes(colorId)?{useDefault:false,overrides:[]}:weekly)
   })
 })

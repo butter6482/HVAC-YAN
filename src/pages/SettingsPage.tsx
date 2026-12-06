@@ -76,6 +76,7 @@ export function SettingsPage() {
         }}><option value="" disabled>Selecciona un calendario</option>{calendars.map(item => <option key={item.id} value={item.id}>{item.summary}{item.primary ? ' (principal)' : ''}</option>)}</select>
       </label>}
       <p className="text-xs leading-relaxed text-gray-500">Pendiente: amarillo · Confirmado: azul · Completado: verde. En tu teléfono activa la misma cuenta y el mismo calendario. Las citas pendientes sin hora aparecen como eventos de día completo.</p>
+      <p className="text-xs leading-relaxed text-gray-500">Recordatorios: las citas se guardan en Google Calendar con correo y aviso 7 días antes. El correo llega a la cuenta de Google conectada, no al correo para reportes. Para recibir el aviso en el celular, activa las notificaciones de Google Calendar y sincroniza esa cuenta. No son SMS ni WhatsApp. Si faltan menos de 7 días al crear una cita, ese aviso ya no puede enviarse con una semana de anticipación.</p>
       {settings.selected_calendar_id && <div className="flex flex-wrap gap-3">
         <button disabled={busy} className="text-sm text-primary-600 underline" onClick={() => void run(async () => { const result = await syncCalendar(); return `Sincronización terminada: ${result.synced} cambios y ${result.missing} eventos eliminados en Google.` })}>Traer cambios de Google</button>
         <button disabled={busy} className="text-sm text-red-600 underline" onClick={() => void run(async () => {
