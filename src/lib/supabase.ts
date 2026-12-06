@@ -1,23 +1,25 @@
 import { createClient } from '@supabase/supabase-js'
+import { getSupabaseConfig } from './config'
 
-const supabaseUrl  = import.meta.env.VITE_SUPABASE_URL as string
-const supabaseKey  = import.meta.env.VITE_SUPABASE_ANON_KEY as string
+const config = getSupabaseConfig(
+  import.meta.env.VITE_SUPABASE_URL as string,
+  import.meta.env.VITE_SUPABASE_ANON_KEY as string,
+)
 
-if (!supabaseUrl || !supabaseKey) {
-  throw new Error(
-    'Faltan variables de entorno VITE_SUPABASE_URL y/o VITE_SUPABASE_ANON_KEY. ' +
-    'Copia .env.example a .env y configura los valores.'
-  )
-}
+export const isSupabaseConfigured = config.configured
 
 // On the Google OAuth callback page, Supabase's detectSessionInUrl would
 // consume and strip ?code= from the URL before our handler can read it.
 const isGoogleCallback = window.location.pathname === '/auth/google/callback'
 
-export const supabase = createClient(supabaseUrl, supabaseKey, {
+export const supabase = createClient(
+  config.url || 'https://missing-supabase.invalid',
+  config.key || 'missing-supabase-anon-key',
+  {
   auth: {
     persistSession:     true,
     autoRefreshToken:   true,
     detectSessionInUrl: !isGoogleCallback,
   },
-})
+  },
+)

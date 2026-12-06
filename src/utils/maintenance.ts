@@ -6,7 +6,7 @@
  * (ej: 31 ene + 1 mes = 31 feb), retrocede al último día válido.
  */
 
-import { addMonths, parseISO, format, isBefore, startOfDay } from 'date-fns'
+import { addMonths, subMonths, parseISO, format, isBefore, startOfDay } from 'date-fns'
 import { toZonedTime } from 'date-fns-tz'
 
 export const PR_TIMEZONE = 'America/Puerto_Rico'
@@ -42,6 +42,19 @@ export function calcNextMaintenanceDate(
     throw new Error(`Frecuencia inválida: ${frequencyMonths}. Debe estar entre 1 y 24.`)
   }
   return addMonthsToDate(lastMaintenanceDate, frequencyMonths)
+}
+
+/**
+ * Calcula la fecha del último mantenimiento a partir de la próxima fecha.
+ */
+export function calcLastMaintenanceDate(
+  nextMaintenanceDate: string,
+  frequencyMonths: number,
+): string {
+  if (frequencyMonths < 1 || frequencyMonths > 24) {
+    throw new Error(`Frecuencia inválida: ${frequencyMonths}. Debe estar entre 1 y 24.`)
+  }
+  return format(subMonths(parseISO(nextMaintenanceDate), frequencyMonths), 'yyyy-MM-dd')
 }
 
 /**

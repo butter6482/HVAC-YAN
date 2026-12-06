@@ -38,26 +38,27 @@ export function DashboardPage() {
 
   async function handleScheduleConfirm(scheduledAt: string) {
     if (!scheduleTarget) return
-    let eventId: string | undefined
-    let calendarId: string | undefined
-
-    if (settings?.selected_calendar_id) {
-      calendarId = settings.selected_calendar_id
-      const start = scheduledAt
-      const end = new Date(new Date(scheduledAt).getTime() + 60 * 60 * 1000)
-        .toISOString().slice(0, 19) // +1 hora, sin Z (timezone se indica aparte)
-      const { eventId: eid } = await createCalendarEvent({
-        calendarId,
-        title: `Mantenimiento - ${scheduleTarget.client.full_name}`,
-        description: `Mantenimiento de aire acondicionado\nDirección: ${scheduleTarget.client.address}`,
-        location: scheduleTarget.client.address,
-        startDateTime: start,
-        endDateTime: end,
-      })
-      if (eid) eventId = eid
+    const calendarId = settings?.selected_calendar_id
+    if (!calendarId) {
+      throw new Error('Conecta Google Calendar antes de confirmar este mantenimiento.')
     }
 
-    await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId, calendarId)
+    const end = new Date(new Date(scheduledAt).getTime() + 60 * 60 * 1000)
+      .toISOString().slice(0, 19) // +1 hora, sin Z (timezone se indica aparte)
+    const { eventId, error: calendarError } = await createCalendarEvent({
+      calendarId,
+      title: `Mantenimiento - ${scheduleTarget.client.full_name}`,
+      description: `Mantenimiento de aire acondicionado\nDirección: ${scheduleTarget.client.address}`,
+      location: scheduleTarget.client.address,
+      startDateTime: scheduledAt,
+      endDateTime: end,
+    })
+    if (calendarError || !eventId) {
+      throw new Error(calendarError ?? 'No se pudo crear el evento en Google Calendar.')
+    }
+
+    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId, calendarId)
+    if (error) throw new Error(error)
     setScheduleTarget(null)
     refresh()
   }

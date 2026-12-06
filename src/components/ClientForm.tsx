@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Client, ClientInsert } from '@/types'
 import { FREQUENCY_OPTIONS } from '@/types'
 import { X } from 'lucide-react'
+import { calcLastMaintenanceDate, calcNextMaintenanceDate } from '@/utils/maintenance'
 
 interface Props {
   initial?: Client
@@ -23,7 +24,14 @@ const EMPTY: ClientInsert = {
 }
 
 export function ClientForm({ initial, onSubmit, onCancel }: Props) {
-  const [form, setForm] = useState<ClientInsert>(initial ?? EMPTY)
+  const [form, setForm] = useState<ClientInsert>(() => initial ?? {
+    ...EMPTY,
+    next_maintenance_date: calcNextMaintenanceDate(
+      EMPTY.last_maintenance_date,
+      EMPTY.maintenance_frequency_months,
+    ),
+  })
+  const [dateMode, setDateMode] = useState<'last' | 'next'>('last')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,13 +42,80 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
     setForm(prev => ({ ...prev, [field]: val }))
   }
 
+  function changeDateMode(mode: 'last' | 'next') {
+    setDateMode(mode)
+    setForm(prev => {
+      if (mode === 'last') {
+        const lastDate = prev.last_maintenance_date || new Date().toISOString().slice(0, 10)
+        return {
+          ...prev,
+          last_maintenance_date: lastDate,
+          next_maintenance_date: calcNextMaintenanceDate(lastDate, prev.maintenance_frequency_months),
+        }
+      }
+
+      const nextDate = prev.next_maintenance_date || calcNextMaintenanceDate(
+        prev.last_maintenance_date,
+        prev.maintenance_frequency_months,
+      )
+      return {
+        ...prev,
+        next_maintenance_date: nextDate,
+        last_maintenance_date: calcLastMaintenanceDate(nextDate, prev.maintenance_frequency_months),
+      }
+    })
+  }
+
+  function changeFrequency(value: number) {
+    setForm(prev => dateMode === 'last'
+      ? {
+          ...prev,
+          maintenance_frequency_months: value,
+          next_maintenance_date: calcNextMaintenanceDate(prev.last_maintenance_date, value),
+        }
+      : {
+          ...prev,
+          maintenance_frequency_months: value,
+          last_maintenance_date: calcLastMaintenanceDate(prev.next_maintenance_date, value),
+        })
+  }
+
+  function changeMaintenanceDate(value: string) {
+    setForm(prev => dateMode === 'last'
+      ? {
+          ...prev,
+          last_maintenance_date: value,
+          next_maintenance_date: calcNextMaintenanceDate(value, prev.maintenance_frequency_months),
+        }
+      : {
+          ...prev,
+          next_maintenance_date: value,
+          last_maintenance_date: calcLastMaintenanceDate(value, prev.maintenance_frequency_months),
+        })
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError(null)
 
-    // next_maintenance_date se calcula en el hook, no aquí
-    const { error: err } = await onSubmit(form)
+    // Mantener ambas fechas coherentes según el modo elegido.
+    const dates = dateMode === 'last'
+      ? {
+          last_maintenance_date: form.last_maintenance_date,
+          next_maintenance_date: calcNextMaintenanceDate(
+            form.last_maintenance_date,
+            form.maintenance_frequency_months,
+          ),
+        }
+      : {
+          last_maintenance_date: calcLastMaintenanceDate(
+            form.next_maintenance_date,
+            form.maintenance_frequency_months,
+          ),
+          next_maintenance_date: form.next_maintenance_date,
+        }
+    const { error: err } = await onSubmit({ ...form, ...dates })
     if (err) {
       setError(err)
       setLoading(false)
@@ -153,7 +228,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
               </label>
               <select
                 value={form.maintenance_frequency_months}
-                onChange={e => setForm(prev => ({ ...prev, maintenance_frequency_months: Number(e.target.value) }))}
+                onChange={e => changeFrequency(Number(e.target.value))}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
               >
                 {FREQUENCY_OPTIONS.map(opt => (
@@ -168,15 +243,42 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Fecha del último mantenimiento / instalación <span className="text-red-500">*</span>
             </label>
-            <input
-              type="date"
-              required
-              value={form.last_maintenance_date}
-              onChange={set('last_maintenance_date')}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-            />
+            <div className="grid grid-cols-2 gap-2 mb-3">
+              <label className="flex items-center gap-2 border rounded-lg px-3 py-2 text-sm cursor-pointer">
+                <input type="radio" name="maintenance-date-mode" checked={dateMode === 'last'} onChange={() => changeDateMode('last')} />
+                Último mantenimiento
+              </label>
+              <label className="flex items-center gap-2 border rounded-lg px-3 py-2 text-sm cursor-pointer">
+                <input type="radio" name="maintenance-date-mode" checked={dateMode === 'next'} onChange={() => changeDateMode('next')} />
+                Próximo mantenimiento
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Último / instalación</label>
+                <input
+                  type="date"
+                  required
+                  disabled={dateMode !== 'last'}
+                  value={form.last_maintenance_date}
+                  onChange={e => changeMaintenanceDate(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm disabled:bg-gray-100 disabled:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Próximo mantenimiento</label>
+                <input
+                  type="date"
+                  required
+                  disabled={dateMode !== 'next'}
+                  value={form.next_maintenance_date}
+                  onChange={e => changeMaintenanceDate(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm disabled:bg-gray-100 disabled:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+            </div>
             <p className="text-xs text-gray-400 mt-1">
-              La próxima fecha se calculará automáticamente.
+              La otra fecha se calcula automáticamente según la frecuencia. Luego confirma el mantenimiento en Inicio para crear el evento de Google Calendar.
             </p>
           </div>
 

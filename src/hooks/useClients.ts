@@ -42,8 +42,7 @@ export function useClients(includeInactive = false): UseClientsReturn {
   useEffect(() => { fetchClients() }, [fetchClients])
 
   const createClient = useCallback(async (input: ClientInsert) => {
-    // next_maintenance_date se calcula localmente antes de insertar
-    const nextDate = calcNextMaintenanceDate(
+    const nextDate = input.next_maintenance_date || calcNextMaintenanceDate(
       input.last_maintenance_date,
       input.maintenance_frequency_months,
     )
@@ -68,8 +67,8 @@ export function useClients(includeInactive = false): UseClientsReturn {
   }, [fetchClients])
 
   const updateClient = useCallback(async (id: string, input: ClientUpdate) => {
-    // Si cambia last_maintenance_date o frequency, recalcular next_maintenance_date
-    if (input.last_maintenance_date || input.maintenance_frequency_months) {
+    // Si no llega una próxima fecha explícita, calcularla desde la última.
+    if (!input.next_maintenance_date && (input.last_maintenance_date || input.maintenance_frequency_months)) {
       const current = clients.find(c => c.id === id)
       if (current) {
         const lastDate = input.last_maintenance_date ?? current.last_maintenance_date

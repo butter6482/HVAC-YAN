@@ -6,6 +6,7 @@ import {
   isInMonth,
   formatDateES,
   todayPR,
+  calcLastMaintenanceDate,
 } from '@/utils/maintenance'
 
 describe('addMonthsToDate', () => {
@@ -49,6 +50,16 @@ describe('calcNextMaintenanceDate', () => {
 
   it('frecuencia 1 mes', () => {
     expect(calcNextMaintenanceDate('2025-01-31', 1)).toBe('2025-02-28')
+  })
+})
+
+describe('calcLastMaintenanceDate', () => {
+  it('calcula la fecha anterior a partir de la próxima', () => {
+    expect(calcLastMaintenanceDate('2025-04-15', 3)).toBe('2025-01-15')
+  })
+
+  it('maneja fin de mes al retroceder', () => {
+    expect(calcLastMaintenanceDate('2025-02-28', 1)).toBe('2025-01-28')
   })
 })
 
