@@ -63,7 +63,32 @@ try {
   check(Number(next[0].price),125.50)
   check(Number(next[0].duration_hours),2.5)
   check((await db.query("SELECT COUNT(*)::INTEGER AS count FROM pg_policies WHERE tablename='execution_logs'")).rows[0].count,0)
+  // Removal options execute atomically and cannot target another owner's client.
+  await db.exec('RESET ROLE')
+  await db.exec(await readFile(new URL('../supabase/migrations/20261206131059_client_removal_options.sql', import.meta.url),'utf8'))
+  await db.exec('SET ROLE authenticated')
+  for (const mode of ['keep','future','past','all']) {
+    const cid = crypto.randomUUID()
+    const created = (await db.query('SELECT create_client_with_maintenance($1::JSONB,100,$2::UUID) AS result',[fields,cid])).rows[0].result
+    await db.query("UPDATE maintenance_records SET due_date=CURRENT_DATE+10 WHERE id=$1",[created.maintenance.id])
+    await db.query("INSERT INTO maintenance_records(client_id,due_date,status,completed_at) VALUES($1,CURRENT_DATE-10,'completed',NOW()-INTERVAL '10 days'),($1,CURRENT_DATE-1,'pending',NULL)",[cid])
+    await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[other])
+    await rejected('SELECT remove_client($1,$2)',[cid,mode])
+    await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[owner])
+    await rejected('SELECT remove_client($1,$2)',[cid,'invalid'])
+    const removed = (await db.query('SELECT remove_client($1,$2) AS result',[cid,mode])).rows[0].result
+    check(removed.length,mode==='keep'?0:mode==='future'?1:mode==='past'?2:3)
+    check((await db.query('SELECT COUNT(*)::INTEGER AS count FROM maintenance_records WHERE client_id=$1',[cid])).rows[0].count,3-removed.length)
+    const remaining = (await db.query('SELECT is_active FROM clients WHERE id=$1',[cid])).rows
+    check(remaining,mode==='all'?[]:[{is_active:false}])
+    if (mode==='keep' || mode==='past') {
+      const before=(await db.query('SELECT COUNT(*)::INTEGER AS count FROM maintenance_records WHERE client_id=$1',[cid])).rows[0].count
+      await db.query('SELECT complete_maintenance($1)',[created.maintenance.id])
+      check((await db.query('SELECT COUNT(*)::INTEGER AS count FROM maintenance_records WHERE client_id=$1',[cid])).rows[0].count,before)
+    }
+  }
   await db.exec('SET ROLE anon')
+  await rejected('SELECT remove_client($1,$2)',[id,'all'])
   await rejected('SELECT complete_maintenance($1)',[result.maintenance.id])
   await rejected('SELECT create_client_with_maintenance($1::JSONB,$2::NUMERIC,$3::UUID)',[fields,100,id])
   console.log(`PASS: ${checks} isolated Postgres migration/RLS/RPC checks; zero production requests.`)

@@ -188,7 +188,7 @@ export function useMaintenanceActions() {
 // Hook: stats del dashboard
 // ─────────────────────────────────────────
 export function useDashboardStats(year: number, month: number) {
-  const { records, loading, error, refresh } = useMaintenanceByMonth(year, month, false)
+  const { records, loading, error, refresh } = useMaintenanceByMonth(year, month)
   const today = puertoRicoDate(new Date())
 
   const stats = {

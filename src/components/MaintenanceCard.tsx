@@ -4,7 +4,7 @@ import { STATUS_LABELS } from '@/types'
 import { StatusBadge } from './StatusBadge'
 import { formatDateES, isOverdue, shortAddress } from '@/utils/maintenance'
 import { telHref, whatsappHref } from '@/utils/format'
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 interface Props {
   record: MaintenanceWithClient
@@ -13,6 +13,15 @@ interface Props {
 
 export function MaintenanceCard({ record, onStatusChange }: Props) {
   const [showActions, setShowActions] = useState(false)
+  const actionsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!showActions) return
+    const closeOutside = (event: PointerEvent) => {
+      if (!actionsRef.current?.contains(event.target as Node)) setShowActions(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [showActions])
   const overdue = isOverdue(record.due_date, record.status)
   const client = record.client
 
@@ -26,7 +35,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
   })()
 
   return (
-    <div className={`bg-white rounded-xl border p-4 space-y-3 ${
+    <div className={`relative bg-white rounded-xl border p-4 space-y-3 ${showActions ? 'z-30' : ''} ${
       overdue ? 'border-red-200 bg-red-50/30' : 'border-gray-100'
     }`}>
       {/* Row 1: nombre + badge */}
@@ -76,7 +85,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
 
         {/* Cambiar estado */}
         {nextStatuses.length > 0 && (
-          <div className="relative ml-auto" onKeyDown={event => { if (event.key === 'Escape') setShowActions(false) }}>
+          <div ref={actionsRef} className="relative ml-auto" onKeyDown={event => { if (event.key === 'Escape') setShowActions(false) }}>
             <button
               aria-expanded={showActions}
               onClick={() => setShowActions(!showActions)}
@@ -87,8 +96,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
 
             {showActions && (
               <>
-                <div className="fixed inset-0 z-10" onClick={() => setShowActions(false)} />
-                <div className="absolute right-0 top-full mt-1 z-20 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden min-w-36">
+                <div className="absolute right-0 top-full mt-1 z-20 bg-surface border border-gray-200 rounded-xl shadow-lg overflow-hidden min-w-52">
                   {nextStatuses.map(s => (
                     <button
                       key={s}

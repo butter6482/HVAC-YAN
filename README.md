@@ -132,3 +132,11 @@ Variables públicas de producción se configuran en Vercel; secretos de servidor
 - **Cambios no guardados:** no se muestra Guardado si Supabase devolvió error; revisar sesión/red y reintentar.
 - **Reporte no llega:** revisar RESEND_API_KEY, remitente, report_email, preferencia y logs de ejecución del usuario/mes.
 - **PowerShell bloquea scripts:** usar npm.cmd/supabase.cmd, sin cambiar políticas globales.
+
+
+## Client removal options
+
+Apply `supabase/migrations/20261206131059_client_removal_options.sql` before releasing this frontend (the new `remove_client` RPC is required).
+Clients > Eliminar offers keep all, delete future / keep history (default), delete history / keep future, or delete all. Completed visits are always history; other visits use their scheduled instant, or the due date in Puerto Rico (today without an hour is future).
+Partial removal deactivates the client and retains its identity for the remaining visits and reports; delete all also removes the client row. Neither daily-check nor completing a retained visit creates new recurring visits for an inactive client.
+Database changes are atomic and owner-scoped. Calendar deletion runs after database success; external failures show a warning to remove the remaining Google events manually. This is not a distributed transaction.

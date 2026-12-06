@@ -42,6 +42,7 @@ async function fixture(page: Page, loggedIn = true) {
     if (url.pathname.includes('/functions/v1/calendar-sync')) return json({synced:1,missing:0})
     if (url.pathname.endsWith('/rpc/complete_maintenance')) { dbWrites.push({path:url.pathname,body}); if(failDb) return json({message:'fixture write failed'},500); record.status='completed';record.completed_at='2026-12-06T12:00:00Z';return json(record) }
     if (url.pathname.endsWith('/rpc/create_client_with_maintenance')) { dbWrites.push({path:url.pathname,body});return json({client:{...client,...body.p_client,id:body.p_request_id},maintenance:{...record,id:'55555555-5555-4555-8555-555555555555',google_event_id:null}}) }
+    if (url.pathname.endsWith('/rpc/remove_client')) { dbWrites.push({path:url.pathname,body}); if(failDb) return json({message:'fixture removal failed'},500); client.is_active=false;return json(body.p_mode==='keep'?[]:[record]) }
     if (url.pathname.endsWith('/clients')) {
       if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});Object.assign(client,body);return json(null)}
       if (url.searchParams.get('is_active') === 'eq.true' && !client.is_active) return json([])
@@ -83,7 +84,7 @@ test('local auth login and password recovery route work', async ({page}) => {
   await expect(page.getByRole('heading',{name:'Configuración',exact:true})).toBeVisible()
 })
 
-test('search, edit, details and deactivation preserve a client history',async({page})=>{
+test('search, edit, details and client removal',async({page})=>{
   const state = await fixture(page)
   await page.goto('/clientes')
   await page.getByLabel('Buscar clientes').fill('does not exist')
@@ -98,10 +99,10 @@ test('search, edit, details and deactivation preserve a client history',async({p
   await expect(page.getByRole('heading',{name:'Cliente actualizado local',exact:true})).toBeVisible()
   await expect(page.getByText('Sin dirección')).toBeVisible()
   await page.getByRole('button',{name:'Volver a clientes'}).click()
-  await page.getByRole('button',{name:'Desactivar',exact:true}).click()
-  await page.getByRole('dialog').getByRole('button',{name:'Desactivar',exact:true}).click()
+  await page.getByRole('button',{name:'Eliminar',exact:true}).click()
+  await page.getByRole('dialog').getByRole('button',{name:'Eliminar cliente',exact:true}).click()
   await expect(page.getByText('Aún no hay clientes registrados')).toBeVisible()
-  expect(state.dbWrites.find(write=>write.body?.is_active===false)).toBeTruthy()
+  expect(state.dbWrites.find(write=>write.body?.p_mode==='future')).toBeTruthy()
   expect(state.dbWrites.every(write=>write.path!== '/delete')).toBe(true)
 })
 
@@ -249,4 +250,65 @@ test('settings verify calendar, clear email, report errors, and system theme fol
   await page.emulateMedia({media:'print'})
   await expect(page.locator('.app-header')).not.toBeVisible()
   expect(await page.locator('.app-shell').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)')
+})
+
+
+for (const theme of ['light','dark']) for (const width of [390,1280]) test(`status menu stays clickable above the following glass card: ${theme} ${width}`, async ({page}) => {
+  await page.setViewportSize({width,height:900})
+  await page.addInitScript(theme=>localStorage.setItem('hvac-theme',theme),theme)
+  const state = await fixture(page)
+  state.record.status='scheduled'
+  await page.route('**/rest/v1/maintenance_records?**',async route => route.fulfill({json:[state.record,{...state.record,id:'second',client:{...state.record.client,full_name:'Segundo cliente'}}]}))
+  await page.goto('/')
+  await page.getByRole('button',{name:'Estado',exact:true}).first().click()
+  // Trial click checks the real hit target, not just CSS visibility.
+  await page.getByRole('button',{name:'Pendiente',exact:true}).click({trial:true,timeout:3000})
+  await page.screenshot({path:`artifacts/status-menu-${theme}-${width}.png`,fullPage:true})
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button',{name:'Cambiar fecha y hora'})).not.toBeVisible()
+})
+
+for (const [mode,label] of [['keep','Conservar todas las citas'],['future','Borrar futuras y conservar historial'],['past','Borrar historial y conservar futuras'],['all','Borrar todas las citas']]) {
+  test(`client removal option: ${mode}`,async({page})=>{
+    const state=await fixture(page)
+    let payload:any
+    await page.route('**/rest/v1/rpc/remove_client',async route=>{
+      payload=route.request().postDataJSON()
+      state.record.client.is_active=false
+      return route.fulfill({json:mode==='keep'?[]:[state.record]})
+    })
+    await page.goto('/clientes')
+    await page.getByRole('button',{name:'Eliminar',exact:true}).click()
+    const dialog=page.getByRole('dialog')
+    await dialog.getByRole('radio',{name:label,exact:true}).check()
+    await dialog.getByRole('button',{name:'Eliminar cliente',exact:true}).click()
+    await expect(dialog).not.toBeVisible()
+    expect(payload).toEqual({p_client_id:state.record.client_id,p_mode:mode})
+    expect(state.googleWrites.filter(w=>w.method==='DELETE').length).toBe(mode==='keep'?0:1)
+    expect(state.violations).toEqual([])
+    if (mode==='keep' || mode==='past') {
+      await page.goto('/')
+      await expect(page.getByRole('button',{name:'Estado',exact:true})).toBeVisible()
+    }
+  })
+}
+
+
+test('removal cancellation, database failure and Google warning',async({page})=>{
+  const state=await fixture(page)
+  await page.goto('/clientes')
+  await page.getByRole('button',{name:'Eliminar',exact:true}).click()
+  await page.getByRole('dialog').getByRole('button',{name:'Cancelar',exact:true}).click()
+  expect(state.dbWrites).toHaveLength(0)
+  expect(state.googleWrites).toHaveLength(0)
+  await page.getByRole('button',{name:'Eliminar',exact:true}).click()
+  state.setFailDb(true)
+  await page.getByRole('dialog').getByRole('button',{name:'Eliminar cliente',exact:true}).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('fixture removal failed')
+  expect(state.googleWrites).toHaveLength(0)
+  state.setFailDb(false)
+  state.setFailGoogle(true)
+  await page.getByRole('dialog').getByRole('button',{name:'Eliminar cliente',exact:true}).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(page.getByRole('status')).toContainText('No se pudieron borrar 1 eventos')
 })
