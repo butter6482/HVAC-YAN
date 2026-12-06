@@ -28,7 +28,7 @@ export function DashboardPage() {
     ? records
     : records.filter(r => r.status === filterStatus)
 
-  async function handleStatusChange(id: string, target: MaintenanceStatus, record: MaintenanceWithClient) {
+  async function handleStatusChange(_id: string, target: MaintenanceStatus, record: MaintenanceWithClient) {
     if (target === 'scheduled') {
       setScheduleTarget(record)
       return
