@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Users, Wrench, AlertCircle, Calendar as CalIcon } from 'lucide-react'
+import { Users, Wrench, AlertCircle, Calendar as CalIcon, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useDashboardStats, useMaintenanceActions } from '@/hooks/useMaintenanceRecords'
 import { useClients } from '@/hooks/useClients'
 import { useSettings } from '@/hooks/useSettings'
@@ -7,6 +7,7 @@ import { MaintenanceCard } from '@/components/MaintenanceCard'
 import { StatusModal } from '@/components/StatusModal'
 import ScheduleModal from '@/components/ScheduleModal'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
+import { MaintenanceMonth } from '@/components/MaintenanceMonth'
 import { createAllDayCalendarEvent, createCalendarEvent, updateCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
 import { GCAL_COLOR_BY_STATUS } from '@/types'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
@@ -137,16 +138,16 @@ export function DashboardPage() {
   if (loading) return <LoadingSpinner />
 
   return (
-    <div className="max-w-2xl mx-auto p-4 pb-24 md:pb-8 space-y-6">
+    <div className="page-content max-w-6xl mx-auto p-4 sm:p-8 pb-28 sm:pb-28 md:pb-8 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-gray-900">Inicio</h1>
-        <div className="flex items-center gap-2 text-sm">
-          <button onClick={prevMonth} className="p-1.5 rounded-lg hover:bg-gray-100">‹</button>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-secondary">Panel de operaciones</p><h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">Tu negocio, al día.</h1><p className="mt-2 text-sm text-gray-500">Cada cliente. Cada visita. Todo bajo control.</p></div>
+        <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-1 text-sm">
+          <button aria-label="Mes anterior" onClick={prevMonth} className="p-2.5 rounded-lg hover:bg-gray-100"><ChevronLeft size={17} /></button>
           <span className="font-medium capitalize">
             {monthName(month)} {year}
           </span>
-          <button onClick={nextMonth} className="p-1.5 rounded-lg hover:bg-gray-100">›</button>
+          <button aria-label="Mes siguiente" onClick={nextMonth} className="p-2.5 rounded-lg hover:bg-gray-100"><ChevronRight size={17} /></button>
         </div>
       </div>
 
@@ -162,6 +163,8 @@ export function DashboardPage() {
         <StatCard label="Vencidos" value={stats.overdue} Icon={AlertCircle} color="text-red-500" />
       </div>
 
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_290px]">
+      <div className="min-w-0 space-y-6">
       {/* Estado breakdown */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <MiniStat label="Pendientes"  value={stats.pending}   color="text-yellow-600" bg="bg-yellow-50" />
@@ -188,10 +191,11 @@ export function DashboardPage() {
       </div>
 
       {/* Filtro por estado */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Filtrar mantenimientos">
         {(['all', 'pending', 'scheduled', 'completed', 'cancelled'] as const).map(s => (
           <button
             key={s}
+            aria-pressed={filterStatus === s}
             onClick={() => setFilterStatus(s)}
             className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
               filterStatus === s
@@ -225,6 +229,17 @@ export function DashboardPage() {
         )}
       </div>
 
+      </div>
+      <div className="space-y-5">
+        <MaintenanceMonth year={year} month={month} records={records} />
+        <section className="rounded-2xl border border-primary-200 bg-primary-50 p-5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-secondary">Servicios realizados</p>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-gray-900">${records.filter(record => record.status === 'completed').reduce((sum, record) => sum + (record.price ?? 0), 0).toFixed(2)}</p>
+          <p className="mt-2 text-xs leading-relaxed text-gray-500">Total de servicios completados del período seleccionado.</p>
+        </section>
+      </div>
+      </div>
+
       {/* Modal de estado */}
       {modal && (
         <StatusModal
@@ -251,10 +266,10 @@ function StatCard({ label, value, Icon, color }: {
   label: string; value: number; Icon: React.ElementType; color: string
 }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-100 p-4">
-      <div className={`${color} mb-2`}><Icon className="w-5 h-5" /></div>
-      <p className="text-2xl font-bold text-gray-900">{value}</p>
-      <p className="text-xs text-gray-500 mt-0.5">{label}</p>
+    <div className="stat-card bg-white rounded-xl border border-gray-100 p-4 sm:p-5">
+      <div className={`${color} mb-5 flex h-10 w-10 items-center justify-center rounded-xl bg-gray-50`}><Icon className="w-5 h-5" /></div>
+      <p className="text-3xl font-extrabold tracking-tight text-gray-900">{value}</p>
+      <p className="text-xs font-medium text-gray-500 mt-1.5">{label}</p>
     </div>
   )
 }

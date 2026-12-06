@@ -6,15 +6,16 @@ import { ClientsPage } from '@/pages/ClientsPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { GoogleCallbackPage } from '@/pages/GoogleCallbackPage'
-import { BottomNav, Sidebar } from '@/components/Navigation'
+import { AppHeader, BottomNav, Sidebar } from '@/components/Navigation'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { isSupabaseConfigured } from '@/lib/supabase'
 
 function ProtectedLayout() {
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="app-shell flex min-h-screen">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1">
+        <AppHeader />
         <Routes>
           <Route path="/"                        element={<DashboardPage />} />
           <Route path="/clientes"                element={<ClientsPage />} />

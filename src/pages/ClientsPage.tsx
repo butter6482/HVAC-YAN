@@ -59,10 +59,10 @@ export function ClientsPage() {
   if (loading) return <LoadingSpinner />
 
   return (
-    <div className="max-w-2xl mx-auto p-4 pb-24 md:pb-8 space-y-4">
+    <div className="page-content max-w-5xl mx-auto p-4 sm:p-8 pb-28 sm:pb-28 md:pb-8 space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-gray-900">Clientes</h1>
+        <div><h1 className="text-2xl font-extrabold text-gray-900">Tus clientes</h1><p className="mt-1 text-xs text-gray-500">El cuidado empieza por conocerlos.</p></div>
         <button
           onClick={() => setShowForm(true)}
           className="flex items-center gap-1.5 px-3 py-2 bg-primary-600 hover:bg-primary-700 rounded-xl text-sm font-semibold text-white"
@@ -102,7 +102,7 @@ export function ClientsPage() {
           )}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {filtered.map(client => (
             <div
               key={client.id}
@@ -111,7 +111,7 @@ export function ClientsPage() {
               <div className="flex items-start justify-between gap-2">
                 <button
                   onClick={() => setDetailClient(client)}
-                  className="flex-1 text-left"
+                  className="min-w-0 flex-1 text-left"
                 >
                   <p className="font-semibold text-gray-900 text-sm">{client.full_name}</p>
                   <p className="text-xs text-gray-500 mt-0.5 truncate">{client.address}</p>
@@ -125,7 +125,7 @@ export function ClientsPage() {
                 <ChevronRight className="w-4 h-4 text-gray-300 mt-1 shrink-0" />
               </div>
 
-              <div className="flex items-center gap-2 mt-3">
+              <div className="flex flex-wrap items-center gap-2 mt-3">
                 <a
                   href={telHref(client.phone)}
                   className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs text-gray-700 hover:bg-gray-50"

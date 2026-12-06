@@ -46,7 +46,7 @@ export function ReportsPage() {
   if (loading) return <LoadingSpinner />
 
   return (
-    <div className="max-w-2xl mx-auto p-4 pb-24 md:pb-8 space-y-5">
+    <div className="page-content max-w-5xl mx-auto p-4 sm:p-8 pb-28 sm:pb-28 md:pb-8 space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-gray-900">Reporte mensual</h1>
