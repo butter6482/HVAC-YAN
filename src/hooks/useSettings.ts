@@ -9,6 +9,7 @@ export function useSettings() {
 
   const fetch = useCallback(async () => {
     setLoading(true)
+    setError(null)
     const { data, error: err } = await supabase
       .from('settings')
       .select('*')

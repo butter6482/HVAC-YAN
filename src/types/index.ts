@@ -13,7 +13,7 @@ export interface Client {
   full_name: string
   phone: string
   email: string | null
-  address: string
+  address: string | null
   equipment_count: number
   maintenance_frequency_months: number
   last_maintenance_date: string   // DATE — 'YYYY-MM-DD'
@@ -26,7 +26,7 @@ export interface Client {
 
 export type ClientInsert = Omit<Client, 'id' | 'user_id' | 'created_at' | 'updated_at'>
 export type ClientUpdate = Partial<ClientInsert>
-export type ClientFormData = ClientInsert & { initial_maintenance_price?: number | null }
+export type ClientFormData = ClientInsert & { initial_maintenance_price?: number | null; creation_id?: string }
 
 // ─────────────────────────────────────────
 // Registros de mantenimiento
@@ -43,6 +43,7 @@ export interface MaintenanceRecord {
   cancellation_reason: string | null
   notes: string | null
   price: number | null
+  duration_hours: number
   created_at: string
   updated_at: string
 }
@@ -60,6 +61,7 @@ export type MaintenanceRecordUpdate = Partial<Pick<MaintenanceRecord,
   | 'cancellation_reason'
   | 'notes'
   | 'price'
+  | 'duration_hours'
 >>
 
 // ─────────────────────────────────────────

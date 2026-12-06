@@ -1,189 +1,94 @@
 import { useState } from 'react'
-import { Save, Calendar, Bell, Building2, LogOut, ExternalLink } from 'lucide-react'
+import { Save, Calendar, Building2, LogOut, ExternalLink, RefreshCw } from 'lucide-react'
 import { useSettings } from '@/hooks/useSettings'
 import { useAuth } from '@/hooks/useAuth'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
-import type { SettingsUpdate } from '@/types'
+import { ThemeToggle } from '@/components/ThemeToggle'
+import { listCalendars, revokeGoogleAccess, syncCalendar } from '@/services/calendarService'
+import type { GoogleCalendar, SettingsUpdate } from '@/types'
 
 export function SettingsPage() {
-  const { settings, loading, updateSettings } = useSettings()
+  const { settings, loading, error: loadError, updateSettings, refresh } = useSettings()
   const { user, signOut } = useAuth()
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
   const [form, setForm] = useState<SettingsUpdate>({})
+  const [calendars, setCalendars] = useState<GoogleCalendar[] | null>(null)
+  const [verified, setVerified] = useState(false)
 
-  if (loading) return <LoadingSpinner />
-  if (!settings) return null
-
-  const val = (field: keyof typeof settings) =>
-    (form[field as keyof SettingsUpdate] ?? settings[field]) as string | boolean | null
-
-  const setField = (field: keyof SettingsUpdate, value: string | boolean | null) =>
-    setForm(prev => ({ ...prev, [field]: value }))
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault()
-    setSaving(true)
-    await updateSettings(form)
-    setSaved(true)
-    setSaving(false)
-    setTimeout(() => setSaved(false), 2500)
+  async function run(action: () => Promise<string>) {
+    setBusy(true); setError(''); setMessage('')
+    try { setMessage(await action()) }
+    catch (err) { setError(err instanceof Error ? err.message : 'No se pudo completar. Revisa tu conexión.') }
+    finally { setBusy(false) }
   }
-
-  // Google Calendar OAuth connect
-  function handleGoogleConnect() {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-    if (!clientId) {
-      alert('VITE_GOOGLE_CLIENT_ID no configurado. Ver README para instrucciones.')
-      return
-    }
-    const params = new URLSearchParams({
-      client_id:     clientId,
-      redirect_uri:  `${window.location.origin}/auth/google/callback`,
-      response_type: 'code',
-      scope:         'https://www.googleapis.com/auth/calendar',
-      access_type:   'offline',
-      prompt:        'consent',
-      state:         crypto.randomUUID(), // CSRF protection
+  async function loadCalendars() {
+    await run(async () => {
+      const items = await listCalendars()
+      setCalendars(items); setVerified(true)
+      return items.length ? 'Conexión verificada. Elige el calendario que también ves en tu teléfono.' : 'Google no devolvió calendarios con permiso de escritura.'
     })
-    // Guardar state en sessionStorage para verificar al retornar
-    localStorage.setItem('oauth_state', params.get('state')!)
-    window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`
   }
-
-  const isGoogleConnected = !!settings.selected_calendar_id
-
-  return (
-    <div className="page-content max-w-3xl mx-auto p-4 sm:p-8 pb-28 sm:pb-28 md:pb-8 space-y-6">
-      <h1 className="text-xl font-bold text-gray-900">Configuración</h1>
-
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* Negocio */}
-        <Section title="Negocio" Icon={Building2}>
-          <Field label="Nombre del negocio">
-            <input
-              type="text"
-              value={String(val('business_name') ?? '')}
-              onChange={e => setField('business_name', e.target.value)}
-              className="input"
-            />
-          </Field>
-          <Field label="Correo para reportes">
-            <input
-              type="email"
-              value={String(val('report_email') ?? '')}
-              onChange={e => setField('report_email', e.target.value || null)}
-              placeholder="tu@correo.com"
-              className="input"
-            />
-            <p className="text-xs text-gray-400 mt-1">
-              Se usará para enviar el reporte mensual automático.
-            </p>
-          </Field>
-        </Section>
-
-        {/* Recordatorios */}
-        <Section title="Recordatorios" Icon={Bell}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-700">Reporte mensual automático</p>
-              <p className="text-xs text-gray-400">Se genera el 1ro de cada mes a las 7 a.m.</p>
-            </div>
-            <input
-              type="checkbox"
-              checked={Boolean(val('monthly_report_enabled'))}
-              onChange={e => setField('monthly_report_enabled', e.target.checked)}
-              className="w-4 h-4 text-primary-600"
-            />
-          </div>
-        </Section>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex items-center gap-2 px-5 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 rounded-xl text-sm font-semibold text-white"
-          >
-            <Save className="w-4 h-4" />
-            {saving ? 'Guardando…' : saved ? '✓ Guardado' : 'Guardar cambios'}
-          </button>
-        </div>
-      </form>
-
-      {/* Google Calendar */}
-      <Section title="Google Calendar" Icon={Calendar}>
-        <div className="space-y-3">
-          <div className={`flex items-center gap-2 text-sm px-3 py-2 rounded-lg ${
-            isGoogleConnected ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-700'
-          }`}>
-            <span className={`w-2 h-2 rounded-full ${isGoogleConnected ? 'bg-green-500' : 'bg-yellow-500'}`} />
-            {isGoogleConnected ? 'Conectado' : 'No conectado'}
-          </div>
-
-          {!isGoogleConnected ? (
-            <button
-              onClick={handleGoogleConnect}
-              className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 w-full justify-center"
-            >
-              <ExternalLink className="w-4 h-4" />
-              Conectar cuenta de Google
-            </button>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-xs text-gray-500">
-                Calendario seleccionado: <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">{settings.selected_calendar_id}</code>
-              </p>
-              <button
-                onClick={() => updateSettings({ selected_calendar_id: null })}
-                className="text-sm text-red-500 hover:underline"
-              >
-                Desconectar Google Calendar
-              </button>
-            </div>
-          )}
-
-          <p className="text-xs text-gray-400 mt-2">
-            Se necesita configurar Google Cloud Console y OAuth 2.0.{' '}
-            <a href="#" className="text-primary-600 hover:underline">Ver instrucciones</a>
-          </p>
-        </div>
+  function connect() {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+    if (!clientId) { setError('La conexión con Google no está disponible. Contacta al administrador.'); return }
+    try {
+      const state = crypto.randomUUID()
+      localStorage.setItem('oauth_state', state)
+      const params = new URLSearchParams({client_id:clientId,redirect_uri:`${window.location.origin}/auth/google/callback`,response_type:'code',
+        scope:'https://www.googleapis.com/auth/calendar',access_type:'offline',prompt:'consent',state})
+      window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`)
+    } catch { setError('El navegador bloqueó el almacenamiento necesario para conectar Google.') }
+  }
+  if (loading) return <LoadingSpinner />
+  if (!settings) return <div className="p-6"><p role="alert">{loadError || 'No se pudo cargar la configuración.'}</p><button onClick={() => void refresh()} className="text-primary-600 underline">Reintentar</button></div>
+  const value = <K extends keyof SettingsUpdate>(field: K) => field in form ? form[field] : settings[field]
+  return <div className="page-content mx-auto max-w-3xl space-y-6 p-4 pb-28 sm:p-8">
+    <div><p className="text-xs font-semibold uppercase tracking-widest text-secondary">A tu manera</p><h1 className="mt-2 text-3xl font-extrabold text-gray-900">Configuración</h1></div>
+    {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+    {message && <p role="status" className="rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm text-gray-700">{message}</p>}
+    <form onSubmit={event => { event.preventDefault(); void run(async () => {
+      const result = await updateSettings(form)
+      if (result.error) throw new Error('No se guardaron los cambios. Revisa tu conexión e inténtalo de nuevo.')
+      setForm({}); return 'Cambios guardados.'
+    }) }} className="space-y-6">
+      <Section title="Negocio" Icon={Building2}>
+        <label className="block text-sm font-medium text-gray-700">Nombre del negocio<input required maxLength={200} className="input mt-2" value={String(value('business_name') ?? '')} onChange={e => setForm(prev => ({...prev,business_name:e.target.value}))} /></label>
+        <label className="block text-sm font-medium text-gray-700">Correo para reportes<input type="email" className="input mt-2" value={String(value('report_email') ?? '')} onChange={e => setForm(prev => ({...prev,report_email:e.target.value || null}))} placeholder="tu@correo.com" /></label>
+        <label className="flex min-h-11 items-center gap-3 text-sm text-gray-700"><input type="checkbox" checked={Boolean(value('monthly_report_enabled'))} onChange={e => setForm(prev => ({...prev,monthly_report_enabled:e.target.checked}))} />Recibir el resumen del mes anterior por correo</label>
+        <p className="text-xs leading-relaxed text-gray-500">Programado para el día 1 a las 7 a. m. de Puerto Rico. El envío requiere que el administrador configure el proveedor de correo.</p>
       </Section>
-
-      {/* Cuenta */}
-      <div className="bg-white rounded-xl border border-gray-100 p-4">
-        <p className="text-xs text-gray-400 mb-1">Sesión activa</p>
-        <p className="text-sm text-gray-700 mb-3">{user?.email}</p>
-        <button
-          onClick={signOut}
-          className="flex items-center gap-2 text-sm text-red-500 hover:underline"
-        >
-          <LogOut className="w-4 h-4" /> Cerrar sesión
-        </button>
+      <button disabled={busy} className="flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"><Save size={17} />{busy ? 'Guardando…' : 'Guardar cambios'}</button>
+    </form>
+    <Section title="Google Calendar" Icon={Calendar}>
+      <p className="rounded-xl bg-primary-50 p-3 text-sm text-gray-700">{verified ? 'Conexión verificada en esta sesión' : settings.selected_calendar_id ? 'Calendario guardado · conexión sin verificar' : 'Sin calendario seleccionado'}</p>
+      {settings.selected_calendar_id && <p className="break-all text-xs text-gray-500">Calendario actual: {settings.selected_calendar_id}</p>}
+      <div className="flex flex-wrap gap-3">
+        <button disabled={busy} onClick={() => void loadCalendars()} className="flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2 text-sm"><RefreshCw size={16} />Verificar / elegir calendario</button>
+        <button disabled={busy} onClick={connect} className="flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2 text-sm"><ExternalLink size={16} />Conectar otra vez</button>
       </div>
-    </div>
-  )
+      {calendars && <label className="block text-sm font-medium text-gray-700">Calendario para nuevas citas
+        <select className="input mt-2" value={settings.selected_calendar_id ?? ''} disabled={busy} onChange={event => {
+          const id = event.target.value
+          if (!id) return
+          void run(async () => { const result = await updateSettings({selected_calendar_id:id}); if (result.error) throw new Error('No se pudo guardar el calendario.'); return 'Calendario guardado. Las citas existentes conservan su calendario original.' })
+        }}><option value="" disabled>Selecciona un calendario</option>{calendars.map(item => <option key={item.id} value={item.id}>{item.summary}{item.primary ? ' (principal)' : ''}</option>)}</select>
+      </label>}
+      <p className="text-xs leading-relaxed text-gray-500">Pendiente: amarillo · Confirmado: azul · Completado: verde. En tu teléfono activa la misma cuenta y el mismo calendario. Las citas pendientes sin hora aparecen como eventos de día completo.</p>
+      {settings.selected_calendar_id && <div className="flex flex-wrap gap-3">
+        <button disabled={busy} className="text-sm text-primary-600 underline" onClick={() => void run(async () => { const result = await syncCalendar(); return `Sincronización terminada: ${result.synced} cambios y ${result.missing} eventos eliminados en Google.` })}>Traer cambios de Google</button>
+        <button disabled={busy} className="text-sm text-red-600 underline" onClick={() => void run(async () => {
+          if (!await revokeGoogleAccess()) throw new Error('No se pudo desconectar Google. Inténtalo otra vez.')
+          setVerified(false); setCalendars(null); await refresh(); return 'Google desconectado. Los eventos existentes no se borraron.'
+        })}>Desconectar Google</button>
+      </div>}
+    </Section>
+    <Section title="Apariencia" Icon={Building2}><p className="text-sm text-gray-500">Ice Glass de día, Midnight Glass de noche o según tu dispositivo.</p><ThemeToggle /></Section>
+    <Section title="Tu cuenta" Icon={LogOut}><p className="break-all text-sm text-gray-700">{user?.email}</p><button className="text-sm text-red-600 underline" onClick={() => void run(async () => { await signOut(); return '' })}>Cerrar sesión</button></Section>
+  </div>
 }
 
-function Section({ title, Icon, children }: {
-  title: string
-  Icon: React.ElementType
-  children: React.ReactNode
-}) {
-  return (
-    <div className="bg-white rounded-xl border border-gray-100 p-4 space-y-4">
-      <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-        <Icon className="w-4 h-4 text-primary-600" /> {title}
-      </h2>
-      {children}
-    </div>
-  )
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-      {children}
-    </div>
-  )
+function Section({title, Icon, children}: {title:string; Icon:React.ElementType; children:React.ReactNode}) {
+  return <section className="space-y-4 rounded-2xl border border-gray-100 bg-white p-5 sm:p-6"><h2 className="flex items-center gap-2 font-semibold text-gray-900"><Icon size={18} className="text-primary-600" />{title}</h2>{children}</section>
 }

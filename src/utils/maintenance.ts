@@ -93,7 +93,7 @@ export function sortByDueDate<T extends { due_date: string }>(records: T[]): T[]
  * Ej: "5 de abril de 2027"
  */
 export function formatDateES(dateStr: string): string {
-  const d = parseISO(dateStr)
+  const d = new Date(`${dateStr}T12:00:00-04:00`)
   return d.toLocaleDateString('es-PR', {
     day: 'numeric',
     month: 'long',
@@ -121,7 +121,8 @@ export function formatDateTimeES(isoString: string): string {
  * Extrae el municipio o primeros 30 chars de la dirección para mostrar
  * en listas compactas.
  */
-export function shortAddress(address: string): string {
+export function shortAddress(address: string | null): string {
+  if (!address?.trim()) return 'Sin dirección'
   const parts = address.split(',')
   if (parts.length >= 2) {
     return parts[parts.length - 2].trim()

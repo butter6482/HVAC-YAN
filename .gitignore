@@ -35,3 +35,14 @@ yarn-debug.log*
 
 # Vitest coverage
 coverage/
+
+# Local agent tooling (not application source)
+.agents/
+.claude/
+.claude-flow/
+.swarm/
+skills-lock.json
+.vercel/
+artifacts/
+test-results/
+playwright-report/

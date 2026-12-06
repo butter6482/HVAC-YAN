@@ -1,98 +1,34 @@
-/**
- * Edge Function: daily-check
- * Ejecutar diariamente via Supabase Cron.
- * Idempotente: registra en execution_logs para evitar duplicados.
- *
- * Funciones:
- * 1. Detectar clientes activos sin registro pending/scheduled futuro y crearlo.
- * 2. Detectar mantenimientos vencidos (pasan info para alertas futuras).
- *
- * SECRETOS requeridos:
- *   SUPABASE_URL
- *   SUPABASE_SERVICE_ROLE_KEY
- */
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0'
+import { puertoRicoDate } from '../_shared/report.ts'
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const supabase = createClient(
-  Deno.env.get('SUPABASE_URL')!,
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-)
-
+const db = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 Deno.serve(async (req: Request) => {
-  const headers = { 'Content-Type': 'application/json' }
-
-  // Verificar que viene de Supabase Cron (autorización interna)
-  const authHeader = req.headers.get('Authorization')
-  if (authHeader !== `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) {
-    return new Response(JSON.stringify({ error: 'No autorizado' }), { status: 401, headers })
-  }
-
-  const today  = new Date().toISOString().slice(0, 10)
-  const jobKey = `daily-check-${today}`
-
-  // Idempotencia: si ya corrió hoy, salir
-  const { data: existing } = await supabase
-    .from('execution_logs')
-    .select('id')
-    .eq('job_name', 'daily-check')
-    .gte('executed_at', `${today}T00:00:00Z`)
-    .single()
-
-  if (existing) {
-    return Response.json({ skipped: true, reason: 'Ya ejecutado hoy' }, { headers })
-  }
-
-  let created = 0
-  let errors: string[] = []
-
+  if (req.headers.get('Authorization') !== `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) return Response.json({error:'No autorizado'},{status:401})
+  if (req.method !== 'POST') return Response.json({error:'Método no permitido'},{status:405})
+  const today = puertoRicoDate()
+  const job = {job_name:`daily-check-${today}`,job_date:today}
   try {
-    // Obtener todos los clientes activos
-    const { data: clients } = await supabase
-      .from('clients')
-      .select('id, next_maintenance_date')
-      .eq('is_active', true)
-
-    for (const client of (clients ?? [])) {
-      // Verificar si ya tiene un registro pending o scheduled futuro
-      const { data: existing } = await supabase
-        .from('maintenance_records')
-        .select('id')
-        .eq('client_id', client.id)
-        .in('status', ['pending', 'scheduled'])
-        .gte('due_date', today)
-        .limit(1)
-        .single()
-
-      if (!existing) {
-        // Crear registro pendiente para la próxima fecha
-        const { error } = await supabase
-          .from('maintenance_records')
-          .insert({
-            client_id: client.id,
-            due_date:  client.next_maintenance_date,
-            status:    'pending',
-          })
-
-        if (!error) created++
-        else errors.push(`client ${client.id}: ${error.message}`)
-      }
+    const {data:logs,error:logError} = await db.from('execution_logs').select('id').eq('job_name',job.job_name).eq('status','success').limit(1)
+    if (logError) throw logError
+    if (logs?.length) return Response.json({skipped:true})
+    const {data:clients,error} = await db.from('clients').select('id,next_maintenance_date').eq('is_active',true)
+    if (error) throw error
+    let created = 0
+    const errors: string[] = []
+    for (const client of clients ?? []) {
+      // An overdue active record is still active: do not create a second visit.
+      const {data:active,error:readError} = await db.from('maintenance_records').select('id').eq('client_id',client.id).in('status',['pending','scheduled']).limit(1)
+      if (readError) { errors.push('No se pudo consultar un mantenimiento.'); continue }
+      if (active?.length) continue
+      const {error} = await db.from('maintenance_records').insert({client_id:client.id,due_date:client.next_maintenance_date,status:'pending'})
+      if (!error) created++
+      else if (error.code !== '23505') errors.push('No se pudo crear un mantenimiento.')
     }
-
-    // Registrar ejecución exitosa
-    await supabase.from('execution_logs').insert({
-      job_name: 'daily-check',
-      status:   errors.length === 0 ? 'success' : 'error',
-      details:  { created, errors, total: clients?.length ?? 0 },
-    })
-
-    return Response.json({ ok: true, created, errors }, { headers })
-  } catch (e) {
-    await supabase.from('execution_logs').insert({
-      job_name: 'daily-check',
-      status:   'error',
-      details:  { message: String(e) },
-    })
-    return new Response(JSON.stringify({ error: String(e) }), { status: 500, headers })
+    const {error:saveError} = await db.from('execution_logs').upsert({...job,status:errors.length ? 'error' : 'success',details:{created,errors,total:clients?.length ?? 0}},{onConflict:'job_name,job_date'})
+    if (saveError) throw saveError
+    return Response.json({ok:!errors.length,created,errors},{status:errors.length ? 500 : 200})
+  } catch {
+    await db.from('execution_logs').upsert({...job,status:'error',details:{message:'No se pudo completar la revisión diaria.'}},{onConflict:'job_name,job_date'})
+    return Response.json({error:'No se pudo completar la revisión diaria.'},{status:500})
   }
 })
