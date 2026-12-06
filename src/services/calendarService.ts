@@ -4,6 +4,7 @@
  */
 
 import { supabase } from '@/lib/supabase'
+import { toGoogleCalendarDateTime } from '@/utils/calendar'
 
 const EDGE_BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`
 
@@ -80,8 +81,8 @@ export async function createCalendarEvent(params: {
         description: params.description,
         location:    params.location,
         colorId:     params.colorId,
-        start: { dateTime: params.startDateTime, timeZone: 'America/Puerto_Rico' },
-        end:   { dateTime: params.endDateTime,   timeZone: 'America/Puerto_Rico' },
+        start: { dateTime: toGoogleCalendarDateTime(params.startDateTime), timeZone: 'America/Puerto_Rico' },
+        end:   { dateTime: toGoogleCalendarDateTime(params.endDateTime),   timeZone: 'America/Puerto_Rico' },
       }),
     }
   )
@@ -148,8 +149,8 @@ export async function updateCalendarEvent(params: {
         description: params.description,
         location: params.location,
         colorId: params.colorId,
-        start: { dateTime: params.startDateTime, timeZone: 'America/Puerto_Rico' },
-        end: { dateTime: params.endDateTime, timeZone: 'America/Puerto_Rico' },
+        start: { dateTime: toGoogleCalendarDateTime(params.startDateTime), timeZone: 'America/Puerto_Rico' },
+        end: { dateTime: toGoogleCalendarDateTime(params.endDateTime), timeZone: 'America/Puerto_Rico' },
       }),
     },
   )

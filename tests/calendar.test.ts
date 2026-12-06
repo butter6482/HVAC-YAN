@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDurationToDateTime, calendarEventAction } from '@/utils/calendar'
+import { addDurationToDateTime, calendarEventAction, toGoogleCalendarDateTime } from '@/utils/calendar'
 
 describe('calendar helpers', () => {
   it('calcula la hora final usando la duración elegida', () => {
@@ -12,5 +12,9 @@ describe('calendar helpers', () => {
 
   it('crea un evento cuando el mantenimiento aún no tiene evento', () => {
     expect(calendarEventAction(null, 'calendar@example.com')).toBe('create')
+  })
+
+  it('convierte la hora local de Puerto Rico a RFC3339 para Google Calendar', () => {
+    expect(toGoogleCalendarDateTime('2026-12-08T09:00:00')).toBe('2026-12-08T09:00:00-04:00')
   })
 })
