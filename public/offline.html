@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sin conexión — HVAC Manager</title>
+  <style>
+    body { font-family: system-ui, sans-serif; display: flex; align-items: center;
+           justify-content: center; min-height: 100vh; margin: 0; background: #f8fafc; }
+    .box { text-align: center; padding: 2rem; max-width: 320px; }
+    h1 { color: #1e3a5f; font-size: 1.5rem; }
+    p { color: #64748b; }
+    button { margin-top: 1rem; padding: .75rem 1.5rem; background: #1e3a5f;
+             color: #fff; border: none; border-radius: .75rem; cursor: pointer; font-size: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Sin conexión</h1>
+    <p>No hay conexión a internet. Revisa tu red e intenta de nuevo.</p>
+    <button onclick="location.reload()">Reintentar</button>
+  </div>
+</body>
+</html>
