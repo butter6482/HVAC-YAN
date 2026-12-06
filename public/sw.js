@@ -1,8 +1,7 @@
-const CACHE = 'hvac-v1'
+const CACHE = 'hvac-v2'
 const OFFLINE_URL = '/offline.html'
 
 const STATIC_ASSETS = [
-  '/',
   '/offline.html',
 ]
 
@@ -25,6 +24,15 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return
   if (event.request.url.includes('/functions/v1/')) return // No cachear edge functions
+
+  // El HTML y los bundles cambian en cada deploy. Nunca sirvas una versión
+  // vieja del shell de la app, porque puede apuntar a un asset inexistente.
+  if (['document', 'script', 'style'].includes(event.request.destination)) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(OFFLINE_URL))
+    )
+    return
+  }
 
   event.respondWith(
     caches.match(event.request).then(cached => {
