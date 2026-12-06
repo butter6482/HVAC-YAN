@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Users, Wrench, AlertCircle, Calendar as CalIcon } from 'lucide-react'
-import { useDashboardStats } from '@/hooks/useMaintenanceRecords'
+import { useDashboardStats, useMaintenanceActions } from '@/hooks/useMaintenanceRecords'
 import { useClients } from '@/hooks/useClients'
-import { useMaintenanceActions } from '@/hooks/useMaintenanceRecords'
+import { useSettings } from '@/hooks/useSettings'
 import { MaintenanceCard } from '@/components/MaintenanceCard'
 import { StatusModal } from '@/components/StatusModal'
+import ScheduleModal from '@/components/ScheduleModal'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
+import { createCalendarEvent } from '@/services/calendarService'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { monthName } from '@/utils/format'
 
@@ -15,9 +17,11 @@ export function DashboardPage() {
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [filterStatus, setFilterStatus] = useState<MaintenanceStatus | 'all'>('all')
   const [modal, setModal] = useState<{ record: MaintenanceWithClient; target: MaintenanceStatus } | null>(null)
+  const [scheduleTarget, setScheduleTarget] = useState<MaintenanceWithClient | null>(null)
 
   const { stats, records, loading, error, refresh } = useDashboardStats(year, month)
   const { clients } = useClients()
+  const { settings } = useSettings()
   const actions = useMaintenanceActions()
 
   const filtered = filterStatus === 'all'
@@ -26,12 +30,36 @@ export function DashboardPage() {
 
   async function handleStatusChange(id: string, target: MaintenanceStatus, record: MaintenanceWithClient) {
     if (target === 'scheduled') {
-      // TODO Fase 5: abrir ScheduleModal para Google Calendar
-      await actions.updateStatus(id, target)
-      refresh()
+      setScheduleTarget(record)
       return
     }
     setModal({ record, target })
+  }
+
+  async function handleScheduleConfirm(scheduledAt: string) {
+    if (!scheduleTarget) return
+    let eventId: string | undefined
+    let calendarId: string | undefined
+
+    if (settings?.selected_calendar_id) {
+      calendarId = settings.selected_calendar_id
+      const start = scheduledAt
+      const end = new Date(new Date(scheduledAt).getTime() + 60 * 60 * 1000)
+        .toISOString().slice(0, 19) // +1 hora, sin Z (timezone se indica aparte)
+      const { eventId: eid } = await createCalendarEvent({
+        calendarId,
+        title: `Mantenimiento - ${scheduleTarget.client.full_name}`,
+        description: `Mantenimiento de aire acondicionado\nDirección: ${scheduleTarget.client.address}`,
+        location: scheduleTarget.client.address,
+        startDateTime: start,
+        endDateTime: end,
+      })
+      if (eid) eventId = eid
+    }
+
+    await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId, calendarId)
+    setScheduleTarget(null)
+    refresh()
   }
 
   async function handleModalConfirm(extra?: { reason?: string }) {
@@ -156,6 +184,15 @@ export function DashboardPage() {
           targetStatus={modal.target}
           onConfirm={handleModalConfirm}
           onCancel={() => setModal(null)}
+        />
+      )}
+
+      {/* Modal de programar con Google Calendar */}
+      {scheduleTarget && (
+        <ScheduleModal
+          record={scheduleTarget}
+          onConfirm={handleScheduleConfirm}
+          onClose={() => setScheduleTarget(null)}
         />
       )}
     </div>
