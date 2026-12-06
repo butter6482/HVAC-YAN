@@ -10,10 +10,14 @@ if (!supabaseUrl || !supabaseKey) {
   )
 }
 
+// On the Google OAuth callback page, Supabase's detectSessionInUrl would
+// consume and strip ?code= from the URL before our handler can read it.
+const isGoogleCallback = window.location.pathname === '/auth/google/callback'
+
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   auth: {
-    persistSession:    true,
-    autoRefreshToken:  true,
-    detectSessionInUrl: true,
+    persistSession:     true,
+    autoRefreshToken:   true,
+    detectSessionInUrl: !isGoogleCallback,
   },
 })

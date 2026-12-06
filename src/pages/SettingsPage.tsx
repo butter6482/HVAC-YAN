@@ -47,7 +47,7 @@ export function SettingsPage() {
       state:         crypto.randomUUID(), // CSRF protection
     })
     // Guardar state en sessionStorage para verificar al retornar
-    sessionStorage.setItem('oauth_state', params.get('state')!)
+    localStorage.setItem('oauth_state', params.get('state')!)
     window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`
   }
 

@@ -5,6 +5,7 @@ import { DashboardPage } from '@/pages/DashboardPage'
 import { ClientsPage } from '@/pages/ClientsPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { GoogleCallbackPage } from '@/pages/GoogleCallbackPage'
 import { BottomNav, Sidebar } from '@/components/Navigation'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 
@@ -14,11 +15,12 @@ function ProtectedLayout() {
       <Sidebar />
       <main className="flex-1 overflow-y-auto">
         <Routes>
-          <Route path="/"          element={<DashboardPage />} />
-          <Route path="/clientes"  element={<ClientsPage />} />
-          <Route path="/reportes"  element={<ReportsPage />} />
-          <Route path="/config"    element={<SettingsPage />} />
-          <Route path="*"          element={<Navigate to="/" replace />} />
+          <Route path="/"                        element={<DashboardPage />} />
+          <Route path="/clientes"                element={<ClientsPage />} />
+          <Route path="/reportes"                element={<ReportsPage />} />
+          <Route path="/config"                  element={<SettingsPage />} />
+          <Route path="/auth/google/callback"    element={<GoogleCallbackPage />} />
+          <Route path="*"                        element={<Navigate to="/" replace />} />
         </Routes>
       </main>
       <BottomNav />
