@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Users, Wrench, AlertCircle, Calendar as CalIcon } from 'lucide-react'
 import { useDashboardStats, useMaintenanceActions } from '@/hooks/useMaintenanceRecords'
 import { useClients } from '@/hooks/useClients'
@@ -7,7 +7,7 @@ import { MaintenanceCard } from '@/components/MaintenanceCard'
 import { StatusModal } from '@/components/StatusModal'
 import ScheduleModal from '@/components/ScheduleModal'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
-import { createCalendarEvent, updateCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
+import { createAllDayCalendarEvent, createCalendarEvent, updateCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
 import { GCAL_COLOR_BY_STATUS } from '@/types'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { monthName } from '@/utils/format'
@@ -25,6 +25,31 @@ export function DashboardPage() {
   const { clients } = useClients()
   const { settings } = useSettings()
   const actions = useMaintenanceActions()
+  const syncingPending = useRef(new Set<string>())
+
+  useEffect(() => {
+    const calendarId = settings?.selected_calendar_id
+    if (!calendarId) return
+    const missingEvents = records.filter(record => record.status === 'pending' && !record.google_event_id)
+    for (const record of missingEvents) {
+      if (syncingPending.current.has(record.id)) continue
+      syncingPending.current.add(record.id)
+      void (async () => {
+        const event = await createAllDayCalendarEvent({
+          calendarId,
+          title: `Mantenimiento - ${record.client.full_name}`,
+          description: `Mantenimiento de aire acondicionado\nDirección: ${record.client.address}`,
+          location: record.client.address,
+          date: record.due_date,
+          colorId: GCAL_COLOR_BY_STATUS.pending,
+        })
+        if (event.eventId) {
+          await actions.linkCalendarEvent(record.id, event.eventId, calendarId)
+          await refresh()
+        }
+      })()
+    }
+  }, [actions, records, refresh, settings?.selected_calendar_id])
 
   const filtered = filterStatus === 'all'
     ? records

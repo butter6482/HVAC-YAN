@@ -118,6 +118,18 @@ export function useMaintenanceActions() {
     return { error: error?.message ?? null }
   }, [])
 
+  const linkCalendarEvent = useCallback(async (
+    id: string,
+    googleEventId: string,
+    googleCalendarId: string,
+  ): Promise<{ error: string | null }> => {
+    const { error } = await supabase.from('maintenance_records').update({
+      google_event_id: googleEventId,
+      google_calendar_id: googleCalendarId,
+    }).eq('id', id)
+    return { error: error?.message ?? null }
+  }, [])
+
   const cancelRecord = useCallback(async (
     id: string,
     reason?: string,
@@ -145,7 +157,7 @@ export function useMaintenanceActions() {
     return { error: error?.message ?? null }
   }, [])
 
-  return { updateStatus, scheduleRecord, cancelRecord, rescheduleRecord }
+  return { updateStatus, scheduleRecord, linkCalendarEvent, cancelRecord, rescheduleRecord }
 }
 
 // ─────────────────────────────────────────
