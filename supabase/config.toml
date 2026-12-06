@@ -14,7 +14,7 @@ major_version = 15
 enabled = true
 port = 54323
 
-[inbucket]
+[local_smtp]
 enabled = true
 port = 54324
 
@@ -34,5 +34,3 @@ enable_signup = false
 double_confirm_changes = false
 enable_confirmations = false
 
-[functions]
-verify_jwt = true
