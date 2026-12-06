@@ -67,9 +67,11 @@ export function useClients(includeInactive = false): UseClientsReturn {
   }, [fetchClients])
 
   const updateClient = useCallback(async (id: string, input: ClientUpdate) => {
+    const current = clients.find(c => c.id === id)
+    const currentNextDate = current?.next_maintenance_date
+
     // Si no llega una próxima fecha explícita, calcularla desde la última.
     if (!input.next_maintenance_date && (input.last_maintenance_date || input.maintenance_frequency_months)) {
-      const current = clients.find(c => c.id === id)
       if (current) {
         const lastDate = input.last_maintenance_date ?? current.last_maintenance_date
         const freq = input.maintenance_frequency_months ?? current.maintenance_frequency_months
@@ -83,6 +85,18 @@ export function useClients(includeInactive = false): UseClientsReturn {
       .eq('id', id)
 
     if (err) return { error: err.message }
+
+    if (input.next_maintenance_date && input.next_maintenance_date !== currentNextDate) {
+      const { error: maintenanceError } = await supabase
+        .from('maintenance_records')
+        .update({ due_date: input.next_maintenance_date })
+        .eq('client_id', id)
+        .eq('status', 'pending')
+        .is('google_event_id', null)
+
+      if (maintenanceError) return { error: maintenanceError.message }
+    }
+
     await fetchClients()
     return { error: null }
   }, [clients, fetchClients])
