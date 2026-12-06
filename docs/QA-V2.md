@@ -29,7 +29,7 @@ Revisión de React/Auth/CRUD/agenda/estados/Calendar/reportes/PWA/Edge Functions
 
 ## Pruebas reproducibles
 
-- Vitest: 72 casos, incluyendo calendario, fechas inválidas, medianoche, precios, token refresh, reportes, temas y SW offline.
+- Vitest: 74 casos, incluyendo calendario, fechas inválidas, medianoche, precios, token refresh, reportes, temas, SW offline y creación de próxima visita con ambas formas de respuesta RPC.
 - PostgreSQL/WASM aislado: 23 comprobaciones de migración, RLS entre propietarios, dirección vacía, atomicidad ante precio inválido, duración, finalización repetida y permisos anónimos. No certifica un stack Supabase nuevo completo.
 - Playwright: 20 escenarios; cuatro pantallas a 360/390/768/1024/1440/1920 en claro y oscuro; sistema/reduced-motion, login y recuperación, CRUD con desactivación, foco/Escape/Tab, confirmación/reprogramación, colores, fallos de Google/DB y print.
 - Playwright intercepta todos los servicios en un host ficticio; SW bloqueado para que no eluda las intercepciones. Los contratos Google no son pruebas de creación real en Google.
@@ -62,3 +62,5 @@ No se crearon clientes, eventos ni correos de prueba en producción. La renovaci
 6. CI no certifica nuevas autorizaciones Google ni envíos reales de correo. No hay secretos privados en Actions; frontend y backend se publican por vías separadas.
 
 La configuración efectiva de protección, resultado de Actions y despliegue final deben comprobarse después de publicar los commits; no basta con que exista el YAML.
+
+main quedó protegido con PR obligatorio, Quality checks requerido, rama actualizada y protección también para administradores; force-push y borrado desactivados. El frontend se libera mediante el merge del PR después de CI, no por push directo.

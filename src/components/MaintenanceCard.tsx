@@ -76,7 +76,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
 
         {/* Cambiar estado */}
         {nextStatuses.length > 0 && (
-          <div className="relative ml-auto">
+          <div className="relative ml-auto" onKeyDown={event => { if (event.key === 'Escape') setShowActions(false) }}>
             <button
               aria-expanded={showActions}
               onClick={() => setShowActions(!showActions)}

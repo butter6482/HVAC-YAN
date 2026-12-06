@@ -118,7 +118,7 @@ El smoke opcional scripts/smoke-readonly.mjs requiere variables SMOKE_EMAIL/SMOK
 [CI](.github/workflows/ci.yml) corre en push main, PR a main y manual: Node 24 LTS, npm ci, TypeScript, Vitest, PostgreSQL aislado, audit, build y Chromium. Permisos contents:read, timeout y cancelación de runs antiguos. El artefacto dist usa claves ficticias; **no es el deploy de producción**.
 
 Vercel ya está conectado a este repositorio y main. No se añade un segundo publicador.
-Para impedir publicar código que no pasó CI: exigir PR y el check **Quality checks**, con rama actualizada antes del merge. Los previews pueden construirse en paralelo a CI.
+main está protegido: requiere PR y el check **Quality checks**, con rama actualizada antes del merge, incluso para administradores. Force-push y borrado desactivados. Los previews pueden construirse en paralelo a CI.
 La integración Git de Vercel NO espera por sí sola a GitHub Actions cuando alguien hace push directo a main. Si se permite ese bypass, configurar [Deployment Checks](https://vercel.com/docs/deployment-checks) en Vercel o eliminar el bypass; no afirmar que existe un bloqueo que no está configurado.
 No hacen falta secretos de despliegue de Vercel en GitHub Actions para esta arquitectura.
 

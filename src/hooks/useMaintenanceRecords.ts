@@ -90,12 +90,13 @@ export function useMaintenanceActions() {
         p_completed_at: new Date().toISOString(),
       })
       if (error) return {error:error.message}
+      const completedRecord = Array.isArray(completed) ? completed[0] : completed
       // Synchronize the next visit now, even if it falls in a future month.
       try {
         const {data:settings,error:settingsError} = await supabase.from('settings').select('selected_calendar_id').single()
         if (settingsError) throw settingsError
-        if (settings?.selected_calendar_id && completed?.client_id) {
-          const {data:pending,error:readError} = await supabase.from('maintenance_records').select('*,client:clients(full_name,phone,address,equipment_count)').eq('client_id',completed.client_id).eq('status','pending').is('google_event_id',null)
+        if (settings?.selected_calendar_id && completedRecord?.client_id) {
+          const {data:pending,error:readError} = await supabase.from('maintenance_records').select('*,client:clients(full_name,phone,address,equipment_count)').eq('client_id',completedRecord.client_id).eq('status','pending').is('google_event_id',null)
           if (readError) throw readError
           for (const record of pending ?? []) {
             const event = await ensurePendingEvent(record as MaintenanceWithClient, settings.selected_calendar_id)
