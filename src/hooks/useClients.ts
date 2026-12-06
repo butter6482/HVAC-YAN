@@ -68,7 +68,6 @@ export function useClients(includeInactive = false): UseClientsReturn {
 
   const updateClient = useCallback(async (id: string, input: ClientUpdate) => {
     const current = clients.find(c => c.id === id)
-    const currentNextDate = current?.next_maintenance_date
 
     // Si no llega una próxima fecha explícita, calcularla desde la última.
     if (!input.next_maintenance_date && (input.last_maintenance_date || input.maintenance_frequency_months)) {
@@ -86,7 +85,7 @@ export function useClients(includeInactive = false): UseClientsReturn {
 
     if (err) return { error: err.message }
 
-    if (input.next_maintenance_date && input.next_maintenance_date !== currentNextDate) {
+    if (input.next_maintenance_date) {
       const { error: maintenanceError } = await supabase
         .from('maintenance_records')
         .update({ due_date: input.next_maintenance_date })
