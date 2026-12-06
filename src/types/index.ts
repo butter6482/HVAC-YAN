@@ -26,6 +26,7 @@ export interface Client {
 
 export type ClientInsert = Omit<Client, 'id' | 'user_id' | 'created_at' | 'updated_at'>
 export type ClientUpdate = Partial<ClientInsert>
+export type ClientFormData = ClientInsert & { initial_maintenance_price?: number | null }
 
 // ─────────────────────────────────────────
 // Registros de mantenimiento
@@ -41,12 +42,13 @@ export interface MaintenanceRecord {
   google_calendar_id: string | null
   cancellation_reason: string | null
   notes: string | null
+  price: number | null
   created_at: string
   updated_at: string
 }
 
 export type MaintenanceRecordInsert = Pick<MaintenanceRecord,
-  'client_id' | 'due_date' | 'status' | 'notes'
+  'client_id' | 'due_date' | 'status' | 'notes' | 'price'
 >
 
 export type MaintenanceRecordUpdate = Partial<Pick<MaintenanceRecord,
@@ -57,6 +59,7 @@ export type MaintenanceRecordUpdate = Partial<Pick<MaintenanceRecord,
   | 'google_calendar_id'
   | 'cancellation_reason'
   | 'notes'
+  | 'price'
 >>
 
 // ─────────────────────────────────────────

@@ -31,6 +31,7 @@ export function ReportsPage() {
     cancelled: records.filter(r => r.status === 'cancelled').length,
     overdue:   records.filter(r => (r.status === 'pending' || r.status === 'scheduled') && r.due_date < today).length,
     totalEquipment: records.reduce((s, r) => s + (r.client?.equipment_count ?? 0), 0),
+    totalRevenue: records.filter(r => r.status === 'completed').reduce((s, r) => s + (r.price ?? 0), 0),
   }
 
   const prevMonth = () => {
@@ -91,6 +92,7 @@ export function ReportsPage() {
           <SummaryRow label="Pendientes"  value={stats.pending}   color="text-yellow-700" />
           <SummaryRow label="Confirmados" value={stats.scheduled} color="text-blue-700" />
           <SummaryRow label="Completados" value={stats.completed} color="text-green-700" />
+          <SummaryMoneyRow label="Servicios realizados" value={stats.totalRevenue} />
           <SummaryRow label="Cancelados"  value={stats.cancelled} color="text-red-700" />
           {stats.overdue > 0 && (
             <SummaryRow label="Vencidos" value={stats.overdue} color="text-red-700" />
@@ -141,6 +143,7 @@ export function ReportsPage() {
                     <p className="text-xs text-gray-500">
                       {r.client?.equipment_count} aires · {formatDateES(r.due_date)}
                     </p>
+                    {r.price !== null && <p className="text-xs font-medium text-gray-700">${r.price.toFixed(2)}</p>}
                   </div>
                   <StatusBadge status={r.status} overdue={overdue} size="sm" />
                 </div>
@@ -160,6 +163,15 @@ function SummaryRow({ label, value, color = 'text-gray-900' }: {
     <div className="flex items-center justify-between py-1 border-b border-gray-50 last:border-0">
       <span className="text-gray-600">{label}</span>
       <span className={`font-semibold ${color}`}>{value}</span>
+    </div>
+  )
+}
+
+function SummaryMoneyRow({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex items-center justify-between py-1 border-b border-gray-50 last:border-0">
+      <span className="text-gray-600">{label}</span>
+      <span className="font-semibold text-green-700">${value.toFixed(2)}</span>
     </div>
   )
 }

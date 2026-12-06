@@ -102,6 +102,7 @@ export function useMaintenanceActions() {
     scheduledAt: string,
     googleEventId?: string,
     googleCalendarId?: string,
+    price?: number | null,
   ): Promise<{ error: string | null }> => {
     const { error } = await supabase
       .from('maintenance_records')
@@ -110,6 +111,7 @@ export function useMaintenanceActions() {
         scheduled_at: scheduledAt,
         google_event_id: googleEventId ?? null,
         google_calendar_id: googleCalendarId ?? null,
+        ...(price !== undefined ? { price } : {}),
       })
       .eq('id', id)
 

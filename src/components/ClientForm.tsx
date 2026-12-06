@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import type { Client, ClientInsert } from '@/types'
+import type { Client, ClientFormData } from '@/types'
 import { FREQUENCY_OPTIONS } from '@/types'
 import { X } from 'lucide-react'
 import { calcLastMaintenanceDate, calcNextMaintenanceDate } from '@/utils/maintenance'
 
 interface Props {
   initial?: Client
-  onSubmit: (data: ClientInsert) => Promise<{ error: string | null }>
+  onSubmit: (data: ClientFormData) => Promise<{ error: string | null }>
   onCancel: () => void
 }
 
-const EMPTY: ClientInsert = {
+const EMPTY: ClientFormData = {
   full_name: '',
   phone: '',
   email: null,
@@ -21,10 +21,11 @@ const EMPTY: ClientInsert = {
   next_maintenance_date: '', // se calcula automáticamente
   notes: null,
   is_active: true,
+  initial_maintenance_price: null,
 }
 
 export function ClientForm({ initial, onSubmit, onCancel }: Props) {
-  const [form, setForm] = useState<ClientInsert>(() => initial ?? {
+  const [form, setForm] = useState<ClientFormData>(() => initial ?? {
     ...EMPTY,
     next_maintenance_date: calcNextMaintenanceDate(
       EMPTY.last_maintenance_date,
@@ -35,7 +36,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const set = (field: keyof ClientInsert) => (
+  const set = (field: keyof ClientFormData) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     const val = e.target.type === 'number' ? Number(e.target.value) : e.target.value || null
@@ -278,9 +279,24 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
               </div>
             </div>
             <p className="text-xs text-gray-400 mt-1">
-              La otra fecha se calcula automáticamente según la frecuencia. Luego confirma el mantenimiento en Inicio para crear el evento de Google Calendar.
+              La otra fecha se calcula automáticamente según la frecuencia. El mantenimiento pendiente se añadirá al calendario en amarillo.
             </p>
           </div>
+
+          {!isEdit && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Precio de este mantenimiento ($) <span className="text-gray-400 font-normal">(opcional)</span>
+              </label>
+              <input
+                type="number" min="0" step="0.01"
+                value={form.initial_maintenance_price ?? ''}
+                onChange={e => setForm(prev => ({ ...prev, initial_maintenance_price: e.target.value === '' ? null : Number(e.target.value) }))}
+                placeholder="0.00"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+          )}
 
           {/* Notas */}
           <div>

@@ -1,13 +1,15 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
-import type { Client, ClientInsert, ClientUpdate } from '@/types'
+import type { Client, ClientFormData, ClientUpdate } from '@/types'
 import { calcNextMaintenanceDate } from '@/utils/maintenance'
+import { createAllDayCalendarEvent, updateAllDayCalendarEvent } from '@/services/calendarService'
+import { GCAL_COLOR_BY_STATUS } from '@/types'
 
 interface UseClientsReturn {
   clients: Client[]
   loading: boolean
   error: string | null
-  createClient: (data: ClientInsert) => Promise<{ error: string | null; data: Client | null }>
+  createClient: (data: ClientFormData) => Promise<{ error: string | null; data: Client | null }>
   updateClient: (id: string, data: ClientUpdate) => Promise<{ error: string | null }>
   deactivateClient: (id: string) => Promise<{ error: string | null }>
   refreshClients: () => Promise<void>
@@ -41,7 +43,8 @@ export function useClients(includeInactive = false): UseClientsReturn {
 
   useEffect(() => { fetchClients() }, [fetchClients])
 
-  const createClient = useCallback(async (input: ClientInsert) => {
+  const createClient = useCallback(async (input: ClientFormData) => {
+    const { initial_maintenance_price, ...clientInput } = input
     const nextDate = input.next_maintenance_date || calcNextMaintenanceDate(
       input.last_maintenance_date,
       input.maintenance_frequency_months,
@@ -49,18 +52,36 @@ export function useClients(includeInactive = false): UseClientsReturn {
 
     const { data, error: err } = await supabase
       .from('clients')
-      .insert({ ...input, next_maintenance_date: nextDate })
+      .insert({ ...clientInput, next_maintenance_date: nextDate })
       .select()
       .single()
 
     if (err) return { error: err.message, data: null }
 
     // Crear el primer registro de mantenimiento automáticamente
-    await supabase.from('maintenance_records').insert({
+    const { data: maintenance, error: maintenanceError } = await supabase.from('maintenance_records').insert({
       client_id: data.id,
       due_date: nextDate,
       status: 'pending',
-    })
+      price: initial_maintenance_price ?? null,
+    }).select().single()
+    if (maintenanceError || !maintenance) return { error: maintenanceError?.message ?? 'No se pudo crear el mantenimiento', data: null }
+
+    const { data: settings } = await supabase.from('settings').select('selected_calendar_id').single()
+    if (settings?.selected_calendar_id) {
+      const event = await createAllDayCalendarEvent({
+        calendarId: settings.selected_calendar_id,
+        title: `Mantenimiento - ${data.full_name}`,
+        description: `Mantenimiento de aire acondicionado\nDirección: ${data.address}`,
+        location: data.address,
+        date: nextDate,
+        colorId: GCAL_COLOR_BY_STATUS.pending,
+      })
+      if (!event.eventId) return { error: `Cliente creado, pero no se pudo crear la cita en Google Calendar: ${event.error ?? 'error desconocido'}`, data }
+      const { error: linkError } = await supabase.from('maintenance_records')
+        .update({ google_event_id: event.eventId, google_calendar_id: settings.selected_calendar_id }).eq('id', maintenance.id)
+      if (linkError) return { error: `Cliente creado, pero no se pudo guardar el enlace de Calendar: ${linkError.message}`, data }
+    }
 
     await fetchClients()
     return { error: null, data }
@@ -86,14 +107,22 @@ export function useClients(includeInactive = false): UseClientsReturn {
     if (err) return { error: err.message }
 
     if (input.next_maintenance_date) {
-      const { error: maintenanceError } = await supabase
+      const { data: pendingRecords, error: maintenanceError } = await supabase
         .from('maintenance_records')
-        .update({ due_date: input.next_maintenance_date })
+        .select('id, google_event_id, google_calendar_id')
         .eq('client_id', id)
         .eq('status', 'pending')
-        .is('google_event_id', null)
 
       if (maintenanceError) return { error: maintenanceError.message }
+      const { error: dueDateError } = await supabase.from('maintenance_records')
+        .update({ due_date: input.next_maintenance_date }).eq('client_id', id).eq('status', 'pending')
+      if (dueDateError) return { error: dueDateError.message }
+      for (const record of pendingRecords ?? []) {
+        if (record.google_event_id && record.google_calendar_id) {
+          const moved = await updateAllDayCalendarEvent(record.google_calendar_id, record.google_event_id, input.next_maintenance_date)
+          if (!moved) return { error: 'La fecha se guardó, pero no se pudo mover la cita en Google Calendar' }
+        }
+      }
     }
 
     await fetchClients()

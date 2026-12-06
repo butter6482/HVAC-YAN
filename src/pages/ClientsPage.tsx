@@ -3,7 +3,7 @@ import { Search, Plus, Phone, MessageCircle, ChevronRight, UserX } from 'lucide-
 import { useClients } from '@/hooks/useClients'
 import { ClientForm } from '@/components/ClientForm'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
-import type { Client, ClientInsert } from '@/types'
+import type { Client, ClientFormData } from '@/types'
 import { formatDateES } from '@/utils/maintenance'
 import { telHref, whatsappHref } from '@/utils/format'
 import { ClientDetailPage } from './ClientDetailPage'
@@ -35,15 +35,17 @@ export function ClientsPage() {
     )
   })
 
-  async function handleCreate(data: ClientInsert) {
+  async function handleCreate(data: ClientFormData) {
     const result = await createClient(data)
     if (!result.error) setShowForm(false)
     return result
   }
 
-  async function handleEdit(data: ClientInsert) {
+  async function handleEdit(data: ClientFormData) {
     if (!editClient) return { error: 'No hay cliente seleccionado' }
-    const result = await updateClient(editClient.id, data)
+    const clientData = { ...data }
+    delete clientData.initial_maintenance_price
+    const result = await updateClient(editClient.id, clientData)
     if (!result.error) setEditClient(null)
     return result
   }

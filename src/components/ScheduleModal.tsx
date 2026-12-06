@@ -5,7 +5,7 @@ import { formatDateES } from '@/utils/maintenance'
 
 interface Props {
   record: MaintenanceWithClient
-  onConfirm: (scheduledAt: string, durationHours: number) => Promise<void>
+  onConfirm: (scheduledAt: string, durationHours: number, price: number | null) => Promise<void>
   onClose: () => void
 }
 
@@ -17,6 +17,7 @@ export default function ScheduleModal({ record, onConfirm, onClose }: Props) {
   const [date, setDate] = useState(defaultDate)
   const [time, setTime] = useState(defaultTime)
   const [durationHours, setDurationHours] = useState(1)
+  const [price, setPrice] = useState<number | null>(record.price)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -27,7 +28,7 @@ export default function ScheduleModal({ record, onConfirm, onClose }: Props) {
     try {
       // Construir ISO string en hora de Puerto Rico (UTC-4)
       const scheduledAt = `${date}T${time}:00`
-      await onConfirm(scheduledAt, durationHours)
+      await onConfirm(scheduledAt, durationHours, price)
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al programar')
@@ -81,6 +82,15 @@ export default function ScheduleModal({ record, onConfirm, onClose }: Props) {
               value={durationHours}
               onChange={e => setDurationHours(Number(e.target.value))}
               required
+              className="input w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Precio de este servicio ($)</label>
+            <input
+              type="number" min="0" step="0.01" value={price ?? ''}
+              onChange={e => setPrice(e.target.value === '' ? null : Number(e.target.value))}
               className="input w-full"
             />
           </div>

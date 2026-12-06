@@ -94,6 +94,36 @@ export async function createCalendarEvent(params: {
   return { eventId: event.id }
 }
 
+export async function createAllDayCalendarEvent(params: {
+  calendarId: string; title: string; description: string; location: string; date: string; colorId?: string
+}): Promise<{ eventId: string | null; error?: string }> {
+  const accessToken = await getAccessToken()
+  if (!accessToken) return { eventId: null, error: 'No hay conexión con Google Calendar' }
+  const nextDate = new Date(`${params.date}T12:00:00Z`)
+  nextDate.setUTCDate(nextDate.getUTCDate() + 1)
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(params.calendarId)}/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ summary: params.title, description: params.description, location: params.location, colorId: params.colorId,
+      start: { date: params.date }, end: { date: nextDate.toISOString().slice(0, 10) } }),
+  })
+  if (!res.ok) { const err = await res.json().catch(() => ({})); return { eventId: null, error: err.error?.message ?? 'Error al crear evento' } }
+  return { eventId: (await res.json()).id }
+}
+
+export async function updateAllDayCalendarEvent(calendarId: string, eventId: string, date: string): Promise<boolean> {
+  const accessToken = await getAccessToken()
+  if (!accessToken) return false
+  const nextDate = new Date(`${date}T12:00:00Z`)
+  nextDate.setUTCDate(nextDate.getUTCDate() + 1)
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ start: { date }, end: { date: nextDate.toISOString().slice(0, 10) } }),
+  })
+  return res.ok
+}
+
 /** Actualiza un evento existente sin crear una segunda cita. */
 export async function updateCalendarEvent(params: {
   calendarId: string

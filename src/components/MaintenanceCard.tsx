@@ -44,6 +44,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
           <Calendar className="w-3.5 h-3.5" />
           {formatDateES(record.due_date)}
         </span>
+        {record.price !== null && <span className="font-medium text-gray-700">${record.price.toFixed(2)}</span>}
         <span className="flex items-center gap-1">
           <Wrench className="w-3.5 h-3.5" />
           {client.equipment_count} {client.equipment_count === 1 ? 'aire' : 'aires'}

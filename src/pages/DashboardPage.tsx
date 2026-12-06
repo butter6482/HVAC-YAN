@@ -38,7 +38,7 @@ export function DashboardPage() {
     setModal({ record, target })
   }
 
-  async function handleScheduleConfirm(scheduledAt: string, durationHours: number) {
+  async function handleScheduleConfirm(scheduledAt: string, durationHours: number, price: number | null) {
     if (!scheduleTarget) return
     const calendarId = settings?.selected_calendar_id
     const eventCalendarId = scheduleTarget.google_calendar_id ?? calendarId
@@ -70,7 +70,7 @@ export function DashboardPage() {
       eventId = result.eventId
     }
 
-    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId!, eventCalendarId)
+    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId!, eventCalendarId, price)
     if (error) throw new Error(error)
     setScheduleTarget(null)
     refresh()
