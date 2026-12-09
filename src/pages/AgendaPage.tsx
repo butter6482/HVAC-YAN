@@ -139,7 +139,7 @@ export function AgendaPage() {
                   aria-label={`${day} de ${monthName(month)}`}
                   aria-current={isToday ? 'date' : undefined}
                   aria-pressed={isSelected}
-                  className="relative flex flex-col items-center gap-0.5 py-1 rounded-xl transition-colors hover:bg-gray-100 group"
+                  className="relative flex flex-col items-center gap-0.5 py-1 rounded-xl transition-colors hover:bg-gray-100 dark:hover:bg-white/8 group"
                 >
                   <span className={`agenda-day-cell inline-flex h-9 w-9 items-center justify-center rounded-xl text-sm font-semibold transition-all
                     ${isSelected
