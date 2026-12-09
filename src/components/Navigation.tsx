@@ -1,12 +1,13 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Users, FileText, Settings, Wind, ArrowUpRight } from 'lucide-react'
+import { LayoutDashboard, Users, FileText, Settings, Wind, ArrowUpRight, CalendarDays } from 'lucide-react'
 import { ThemeToggle } from './ThemeToggle'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Inicio', Icon: LayoutDashboard },
+  { to: '/agenda', label: 'Agenda', Icon: CalendarDays },
   { to: '/clientes', label: 'Clientes', Icon: Users },
   { to: '/reportes', label: 'Reportes', Icon: FileText },
-  { to: '/config', label: 'Configuración', Icon: Settings },
+  { to: '/config', label: 'Config', Icon: Settings },
 ]
 
 export function AppHeader() {

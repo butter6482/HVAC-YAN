@@ -173,3 +173,16 @@ export function ensurePendingEvent(record: MaintenanceWithClient, calendarId:str
   syncing.set(key,request)
   return request
 }
+
+export interface CalendarOutboxResult { processed: number; synced: number; pending: number; needs_attention: number }
+
+export async function processCalendarOutbox(retry = false): Promise<CalendarOutboxResult> {
+  const res = await fetch(`${EDGE_BASE}/calendar-outbox`, {method:'POST',headers:await authHeaders(),body:JSON.stringify({retry})})
+  if (!res.ok) throw new Error('No se pudo consultar la sincronización. Tus cambios siguen guardados; se reintentará automáticamente.')
+  return res.json()
+}
+
+/** The database already owns the durable queue; this only reduces delivery latency. */
+export function nudgeCalendarOutbox(): void {
+  void processCalendarOutbox().catch(() => {})
+}

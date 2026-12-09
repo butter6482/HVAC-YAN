@@ -1,18 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Users, Wrench, AlertCircle, Calendar as CalIcon, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useDashboardStats, useMaintenanceActions } from '@/hooks/useMaintenanceRecords'
 import { useClients } from '@/hooks/useClients'
-import { useSettings } from '@/hooks/useSettings'
 import { MaintenanceCard } from '@/components/MaintenanceCard'
 import { StatusModal } from '@/components/StatusModal'
 import ScheduleModal from '@/components/ScheduleModal'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { MaintenanceMonth } from '@/components/MaintenanceMonth'
-import { syncPendingMaintenances, createCalendarEvent, updateCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
-import { GCAL_COLOR_BY_STATUS } from '@/types'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { monthName } from '@/utils/format'
-import { addDurationToDateTime, calendarEventAction } from '@/utils/calendar'
 
 export function DashboardPage() {
   const now = new Date()
@@ -24,28 +20,7 @@ export function DashboardPage() {
 
   const { stats, records, loading, error, refresh } = useDashboardStats(year, month)
   const { clients } = useClients()
-  const { settings } = useSettings()
   const actions = useMaintenanceActions()
-  const syncingPending = useRef(new Set<string>())
-  const [syncError, setSyncError] = useState<string | null>(null)
-  const [retry, setRetry] = useState(0)
-
-  useEffect(() => {
-    const calendarId = settings?.selected_calendar_id
-    if (!calendarId) return
-    // A missing yellow event may belong to a future month, not the open agenda.
-    const attempt = `${calendarId}:${retry}`
-    if (syncingPending.current.has(attempt)) return
-    syncingPending.current.add(attempt)
-    setSyncError(null)
-    void syncPendingMaintenances(calendarId).then(count => {
-      if (count) void refresh()
-    }).catch(error => {
-      setSyncError(error instanceof Error ? error.message : 'No se pudo sincronizar.')
-      void refresh()
-    })
-  }, [refresh, settings?.selected_calendar_id, retry])
-
   const filtered = filterStatus === 'all'
     ? records
     : records.filter(r => r.status === filterStatus)
@@ -60,68 +35,20 @@ export function DashboardPage() {
 
   async function handleScheduleConfirm(scheduledAt: string, durationHours: number, price: number | null) {
     if (!scheduleTarget) return
-    const calendarId = settings?.selected_calendar_id
-    const eventCalendarId = scheduleTarget.google_calendar_id ?? calendarId
-    if (!eventCalendarId) {
-      throw new Error('Conecta Google Calendar antes de confirmar este mantenimiento.')
-    }
-    const end = addDurationToDateTime(scheduledAt, durationHours)
-    const eventData = {
-      calendarId: eventCalendarId,
-      maintenanceId: scheduleTarget.id,
-      title: `Mantenimiento - ${scheduleTarget.client.full_name}`,
-      description: `Mantenimiento de aire acondicionado\nDirección: ${scheduleTarget.client.address}`,
-      location: scheduleTarget.client.address,
-      startDateTime: scheduledAt,
-      endDateTime: end,
-      colorId: GCAL_COLOR_BY_STATUS.scheduled,
-    }
-    const eventAction = calendarEventAction(scheduleTarget.google_event_id, eventCalendarId)
-    let eventId = scheduleTarget.google_event_id
-    if (eventAction === 'update') {
-      const result = await updateCalendarEvent({ ...eventData, eventId: eventId! })
-      if (!result.ok) {
-        throw new Error(result.error ?? 'No se pudo actualizar el evento en Google Calendar.')
-      }
-    } else {
-      const result = await createCalendarEvent(eventData)
-      if (result.error || !result.eventId) {
-        throw new Error(result.error ?? 'No se pudo crear el evento en Google Calendar.')
-      }
-      eventId = result.eventId
-      setScheduleTarget(previous => previous ? {...previous,google_event_id:eventId,google_calendar_id:eventCalendarId} : null)
-    }
-
-    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, eventId!, eventCalendarId, price, durationHours)
-    if (error) throw new Error('Google actualizó la cita, pero no se pudo guardar en la app. Reintenta para guardar la misma cita sin duplicarla.')
+    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, price, durationHours)
+    if (error) throw new Error('No se pudo guardar la cita. Inténtalo de nuevo.')
     setScheduleTarget(null)
     refresh()
   }
 
   async function handleModalConfirm(extra?: { reason?: string }) {
     if (!modal) return
-    async function restoreColor() {
-      if (modal?.record.google_event_id && modal.record.google_calendar_id) {
-        const restored = await updateCalendarEventColor(modal.record.google_calendar_id,modal.record.google_event_id,GCAL_COLOR_BY_STATUS[modal.record.status])
-        if (!restored) throw new Error('No se guardó el estado y no se pudo restaurar el color. Revisa la conexión y vuelve a intentarlo.')
-      }
-    }
-    if (modal.record.google_event_id && modal.record.google_calendar_id) {
-      const calendarUpdated = await updateCalendarEventColor(
-        modal.record.google_calendar_id,
-        modal.record.google_event_id,
-        GCAL_COLOR_BY_STATUS[modal.target],
-      )
-      if (!calendarUpdated) throw new Error('No se pudo actualizar el color en Google Calendar.')
-    }
-
     if (modal.target === 'cancelled') {
       const result = await actions.cancelRecord(modal.record.id, extra?.reason)
-      if (result.error) { await restoreColor(); throw new Error('No se guardó el cambio. Inténtalo de nuevo.') }
+      if (result.error) { throw new Error('No se guardó el cambio. Inténtalo de nuevo.') }
     } else {
       const result = await actions.updateStatus(modal.record.id, modal.target)
-      if (result.error) { await restoreColor(); throw new Error('No se guardó el cambio. Inténtalo de nuevo.') }
-      if (result.warning) setSyncError(result.warning)
+      if (result.error) { throw new Error('No se guardó el cambio. Inténtalo de nuevo.') }
     }
     setModal(null)
     refresh()
@@ -160,7 +87,6 @@ export function DashboardPage() {
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
       )}
 
-      {syncError && <div role="alert" className="rounded-2xl border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">{syncError}<button className="ml-3 underline" onClick={() => setRetry(value => value + 1)}>Reintentar sincronización</button></div>}
       {/* Stats grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Clientes activos" value={clients.length} Icon={Users} color="text-primary-600" />

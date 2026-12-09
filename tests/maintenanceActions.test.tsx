@@ -1,32 +1,42 @@
-import { act } from 'react'
+﻿import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import { supabase } from '@/lib/supabase'
 import { useMaintenanceActions } from '@/hooks/useMaintenanceRecords'
-import { ensurePendingEvent } from '@/services/calendarService'
+import { nudgeCalendarOutbox } from '@/services/calendarService'
 
-vi.mock('@/services/calendarService',()=>({ensurePendingEvent:vi.fn(async()=>({eventId:'next-event'}))}))
+vi.mock('@/services/calendarService',()=>({nudgeCalendarOutbox:vi.fn(),ensurePendingEvent:vi.fn(async()=>{throw new Error('Google offline')})}))
 
-describe('completion creates the next yellow Calendar visit immediately',()=>{
-  it.each([true,false])('accepts composite RPC payload array=%s',async(array)=>{
+describe('durable maintenance saves',()=>{
+  it('completes locally even when Google is offline, without browser linking',async()=>{
     Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true})
-    const completed = {client_id:'client-id'}
-    vi.mocked(supabase.rpc).mockResolvedValue({data:array ? [completed] : completed,error:null} as never)
-    const record = {id:'future-record',client_id:'client-id',due_date:'2027-03-01',status:'pending',google_event_id:null,client:{full_name:'Local fixture'}}
-    const builder = {select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),is:vi.fn().mockReturnThis(),update:vi.fn().mockReturnThis(),
-      single:vi.fn(async()=>({data:{selected_calendar_id:'calendar'},error:null})),
-      then:(resolve:(value:unknown)=>void)=>Promise.resolve({data:[record],error:null}).then(resolve)}
-    vi.mocked(supabase.from).mockReturnValue(builder as never)
-    const host = document.createElement('div'), root = createRoot(host)
+    vi.mocked(supabase.rpc).mockResolvedValue({data:{client_id:'client-id'},error:null} as never)
+    vi.mocked(supabase.from).mockImplementation(()=>{throw new Error('No browser calendar queries allowed')})
+    const host=document.createElement('div'),root=createRoot(host)
     let actions:ReturnType<typeof useMaintenanceActions>
-    function Probe(){ actions=useMaintenanceActions(); return null }
-    act(()=>root.render(<Probe />))
+    function Probe(){actions=useMaintenanceActions();return null}
+    act(()=>root.render(<Probe/>))
+    try {
+      let result: {error:string|null;warning?:string}|undefined
+      await act(async()=>{result=await actions.updateStatus('current','completed')})
+      expect(result).toEqual({error:null})
+      expect(nudgeCalendarOutbox).toHaveBeenCalled()
+      expect(supabase.from).not.toHaveBeenCalled()
+    } finally {act(()=>root.unmount());vi.clearAllMocks()}
+  })
+  it('schedules without a Google calendar and preserves existing event links',async()=>{
+    Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true})
+    const builder={update:vi.fn().mockReturnThis(),eq:vi.fn(async()=>({error:null}))}
+    vi.mocked(supabase.from).mockReturnValue(builder as never)
+    const host=document.createElement('div'),root=createRoot(host)
+    let actions:ReturnType<typeof useMaintenanceActions>
+    function Probe(){actions=useMaintenanceActions();return null}
+    act(()=>root.render(<Probe/>))
     try {
       let result: {error:string|null}|undefined
-      await act(async()=>{result=await actions.updateStatus('current-record','completed')})
-      expect(result?.error).toBeNull()
-      expect(ensurePendingEvent).toHaveBeenCalledWith(record,'calendar')
-      expect(builder.update).toHaveBeenCalledWith({google_event_id:'next-event',google_calendar_id:'calendar'})
+      await act(async()=>{result=await actions.scheduleRecord('current','2026-12-10T10:00:00',175.25,2.5)})
+      expect(result).toEqual({error:null})
+      expect(builder.update).toHaveBeenCalledWith({status:'scheduled',scheduled_at:'2026-12-10T10:00:00-04:00',due_date:'2026-12-10',duration_hours:2.5,price:175.25})
     } finally {act(()=>root.unmount());vi.clearAllMocks()}
   })
 })

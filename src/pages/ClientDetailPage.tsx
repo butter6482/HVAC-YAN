@@ -1,3 +1,4 @@
+import { GoogleSyncBadge } from '@/components/GoogleSyncBadge'
 import { ArrowLeft, Phone, MessageCircle, Edit, Wrench } from 'lucide-react'
 import type { Client } from '@/types'
 import { useClientMaintenance } from '@/hooks/useMaintenanceRecords'
@@ -109,7 +110,8 @@ export function ClientDetailPage({ client, onBack, onEdit }: Props) {
                         Completado: {formatDateTimeES(r.completed_at)}
                       </p>
                     )}
-                    {r.cancellation_reason && (
+                    <GoogleSyncBadge record={r} />
+                {r.cancellation_reason && (
                       <p className="text-xs text-red-500 mt-0.5">Motivo: {r.cancellation_reason}</p>
                     )}
                   </div>

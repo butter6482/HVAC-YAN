@@ -31,6 +31,8 @@ export type ClientFormData = ClientInsert & { initial_maintenance_price?: number
 // ─────────────────────────────────────────
 // Registros de mantenimiento
 // ─────────────────────────────────────────
+export type GoogleSyncState = 'pending' | 'synced' | 'needs_attention'
+
 export interface MaintenanceRecord {
   id: string
   client_id: string
@@ -38,6 +40,10 @@ export interface MaintenanceRecord {
   scheduled_at: string | null    // TIMESTAMPTZ
   completed_at: string | null    // TIMESTAMPTZ
   status: MaintenanceStatus
+  google_sync_state?: GoogleSyncState
+  google_sync_error?: string | null
+  google_synced_at?: string | null
+  google_sync_version?: number
   google_event_id: string | null
   google_calendar_id: string | null
   cancellation_reason: string | null

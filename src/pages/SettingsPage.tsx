@@ -1,15 +1,19 @@
 import { useState } from 'react'
-import { Save, Calendar, Building2, LogOut, ExternalLink, RefreshCw } from 'lucide-react'
+import { Save, Calendar, Building2, LogOut, ExternalLink, RefreshCw, Bell } from 'lucide-react'
 import { useSettings } from '@/hooks/useSettings'
+import { useCalendarSyncJobs } from '@/hooks/useCalendarSyncJobs'
 import { useAuth } from '@/hooks/useAuth'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { ThemeToggle } from '@/components/ThemeToggle'
-import { listCalendars, revokeGoogleAccess, syncCalendar, syncPendingMaintenances } from '@/services/calendarService'
+import { listCalendars, revokeGoogleAccess, syncCalendar, processCalendarOutbox, nudgeCalendarOutbox } from '@/services/calendarService'
+import { usePushNotifications } from '@/hooks/usePushNotifications'
 import type { GoogleCalendar, SettingsUpdate } from '@/types'
 
 export function SettingsPage() {
   const { settings, loading, error: loadError, updateSettings, refresh } = useSettings()
+  const push = usePushNotifications()
   const { user, signOut } = useAuth()
+  const {jobs,error:queueError,refresh:refreshJobs} = useCalendarSyncJobs(user?.id)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -27,10 +31,6 @@ export function SettingsPage() {
     await run(async () => {
       const items = await listCalendars()
       setCalendars(items); setVerified(true)
-      if (settings?.selected_calendar_id && items.some(item => item.id === settings.selected_calendar_id)) {
-        const count = await syncPendingMaintenances(settings.selected_calendar_id)
-        return `Conexión verificada. ${count} citas pendientes sincronizadas en amarillo, incluidos los meses futuros. Las citas sin hora aparecen en Todo el día.`
-      }
       return items.length ? 'Conexión verificada. Elige el calendario que también ves en tu teléfono.' : 'Google no devolvió calendarios con permiso de escritura.'
     })
   }
@@ -66,6 +66,23 @@ export function SettingsPage() {
       <button disabled={busy} className="flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"><Save size={17} />{busy ? 'Guardando…' : 'Guardar cambios'}</button>
     </form>
     <Section title="Google Calendar" Icon={Calendar}>
+      <p className="text-sm text-gray-600">Tus cambios se guardan aquí y se envían automáticamente, aunque cierres la app. Si falla Google, se reintenta sin perder tu trabajo.</p>
+      {queueError && <p role="alert" className="text-sm text-red-700">{queueError}</p>}
+      <div aria-label="Estado de envíos a Google" className="flex flex-wrap gap-3 text-xs text-gray-700">
+        <span>Sincronizadas: {jobs.filter(job => job.state === 'synced').length}</span>
+        <span>Pendientes de enviar: {jobs.filter(job => job.state === 'pending').length}</span>
+        <span>Necesitan atención: {jobs.filter(job => job.state === 'needs_attention').length}</span>
+      </div>
+      {jobs.filter(job => job.state !== 'synced').map(job => <div key={job.id} className="rounded-xl border border-gray-200 p-3 text-xs text-gray-600">
+        <p className="font-medium">{job.operation === 'delete' ? 'Borrado de cita' : 'Actualización de cita'} · {job.state === 'needs_attention' ? 'Necesita atención' : 'Pendiente de enviar'}</p>
+        {job.last_error && <p className="mt-1 break-words">{job.last_error}</p>}
+        <p className="mt-1">Intentos: {job.attempts}{job.state === 'pending' && job.next_attempt_at ? ` · Próximo intento: ${new Date(job.next_attempt_at).toLocaleString('es-PR',{timeZone:'America/Puerto_Rico'})}` : ''}</p>
+      </div>)}
+      <button disabled={busy} className="text-sm text-primary-600 underline" onClick={() => void run(async () => {
+        const result = await processCalendarOutbox(true)
+        await refreshJobs()
+        return `Envío revisado: ${result.synced} sincronizadas, ${result.pending} pendientes y ${result.needs_attention} necesitan atención.`
+      })}>Reintentar envíos a Google</button>
       <p className="rounded-xl bg-primary-50 p-3 text-sm text-gray-700">{verified ? 'Conexión verificada en esta sesión' : settings.selected_calendar_id ? 'Calendario guardado · conexión sin verificar' : 'Sin calendario seleccionado'}</p>
       {settings.selected_calendar_id && <p className="break-all text-xs text-gray-500">Calendario actual: {settings.selected_calendar_id}</p>}
       <div className="flex flex-wrap gap-3">
@@ -79,8 +96,8 @@ export function SettingsPage() {
           void run(async () => {
             const result = await updateSettings({selected_calendar_id:id})
             if (result.error) throw new Error('No se pudo guardar el calendario.')
-            const count = await syncPendingMaintenances(id)
-            return `Calendario guardado. ${count} citas pendientes sincronizadas en amarillo. Las citas ya enlazadas conservan su calendario original; las pendientes sin hora aparecen en Todo el día.`
+            nudgeCalendarOutbox()
+            return 'Calendario guardado. Las citas se enviarán en segundo plano; las enlazadas conservan su calendario original.'
           })
         }}><option value="" disabled>Selecciona un calendario</option>{calendars.map(item => <option key={item.id} value={item.id}>{item.summary}{item.primary ? ' (principal)' : ''}</option>)}</select>
       </label>}
@@ -93,6 +110,23 @@ export function SettingsPage() {
           setVerified(false); setCalendars(null); await refresh(); return 'Google desconectado. Los eventos existentes no se borraron.'
         })}>Desconectar Google</button>
       </div>}
+    </Section>
+    <Section title="Notificaciones" Icon={Bell}>
+      <p className="text-sm text-gray-600">Recibe un aviso en tu teléfono 7 días antes de cada mantenimiento, aunque la app esté cerrada.</p>
+      {push.status === 'unsupported' && <p className="text-xs text-gray-400">Tu navegador no soporta notificaciones push. Instala la app como PWA para activarlas.</p>}
+      {push.status === 'denied' && <p className="text-xs text-red-600">Bloqueaste las notificaciones. Ve a la configuración del navegador y permite las notificaciones para esta app.</p>}
+      {push.error && <p role="alert" className="text-xs text-red-600">{push.error}</p>}
+      {push.status !== 'unsupported' && push.status !== 'denied' && (
+        <div className="flex items-center gap-4">
+          <div className={`flex h-6 w-11 cursor-pointer items-center rounded-full transition-colors ${push.status === 'subscribed' ? 'bg-primary-600' : 'bg-gray-200'}`}
+            role="switch" aria-checked={push.status === 'subscribed'} tabIndex={0}
+            onClick={() => push.status === 'subscribed' ? void push.unsubscribe() : void push.subscribe()}
+            onKeyDown={e => e.key === 'Enter' && (push.status === 'subscribed' ? void push.unsubscribe() : void push.subscribe())}>
+            <span className={`mx-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${push.status === 'subscribed' ? 'translate-x-5' : ''}`} />
+          </div>
+          <span className="text-sm text-gray-700">{push.busy ? 'Procesando…' : push.status === 'subscribed' ? 'Activadas — recibirás avisos 7 días antes' : 'Desactivadas'}</span>
+        </div>
+      )}
     </Section>
     <Section title="Apariencia" Icon={Building2}><p className="text-sm text-gray-500">Ice Glass de día, Midnight Glass de noche o según tu dispositivo.</p><ThemeToggle /></Section>
     <Section title="Tu cuenta" Icon={LogOut}><p className="break-all text-sm text-gray-700">{user?.email}</p><button className="text-sm text-red-600 underline" onClick={() => void run(async () => { await signOut(); return '' })}>Cerrar sesión</button></Section>
