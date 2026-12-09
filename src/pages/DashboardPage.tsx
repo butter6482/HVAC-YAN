@@ -1,28 +1,20 @@
 import { useState } from 'react'
 import {
   Users, Wrench, ChevronLeft, ChevronRight, CalendarPlus,
-  Bell, TrendingUp, Calendar as CalIcon, Clock, Phone, MessageCircle, Sparkles,
+  Bell, TrendingUp, Calendar as CalIcon, Clock, Sparkles,
 } from 'lucide-react'
 import { useDashboardStats, useMaintenanceActions, useMaintenanceByMonth } from '@/hooks/useMaintenanceRecords'
 import { useClients } from '@/hooks/useClients'
-import { StatusBadge } from '@/components/StatusBadge'
 import { StatusModal } from '@/components/StatusModal'
 import ScheduleModal from '@/components/ScheduleModal'
+import { MaintenanceCard } from '@/components/MaintenanceCard'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { useAuth } from '@/hooks/useAuth'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { monthName } from '@/utils/format'
-import { isOverdue } from '@/utils/maintenance'
-import { telHref, whatsappHref } from '@/utils/format'
 
 const DAY_LABELS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 
-function formatTimeAMPM(iso: string | null): string {
-  if (!iso) return '--:--'
-  return new Date(iso).toLocaleTimeString('es-PR', {
-    timeZone: 'America/Puerto_Rico', hour: '2-digit', minute: '2-digit',
-  })
-}
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -118,8 +110,8 @@ export function DashboardPage() {
             <CalIcon size={14} className="text-[#009DFF]" />
             <span className="text-xs font-medium capitalize text-[#94A3B8]">{dateLabel}</span>
           </div>
-          <button className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#29435D]/60 bg-[#142437] text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white">
-            <Bell size={16} />
+          <button aria-label="Notificaciones" className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#29435D]/60 bg-[#142437] text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white">
+            <Bell size={16} aria-hidden="true" />
           </button>
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#29435D]/60 bg-gradient-to-br from-[#003B70] to-[#005A9E] text-sm font-bold text-white">
             {initials}
@@ -256,7 +248,13 @@ export function DashboardPage() {
                 <p className="text-sm">No hay visitas este día</p>
               </div>
             ) : (
-              dayRecords.map(r => <DayItem key={r.id} record={r} />)
+              dayRecords.map(r => (
+                <MaintenanceCard key={r.id} record={r}
+                  onStatusChange={(_id, status, rec) => {
+                    if (status === 'scheduled') setScheduleTarget(rec)
+                    else setModal({ record: rec, target: status })
+                  }} />
+              ))
             )}
           </div>
 
@@ -286,7 +284,7 @@ export function DashboardPage() {
             <p className="text-[10px] text-[#94A3B8]">Asistente inteligente HVAC</p>
           </div>
           <div className="hidden flex-1 items-center gap-2 rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] px-3 py-2 sm:flex">
-            <span className="flex-1 text-xs text-[#94A3B8]/70">¿En qué puedo ayudarte hoy? (ej. programar, consultar agenda...)</span>
+            <span className="flex-1 text-xs text-[#94A3B8]">¿En qué puedo ayudarte hoy? (ej. programar, consultar agenda...)</span>
           </div>
           <span className="flex h-2 w-2 rounded-full bg-green-400 shadow-[0_0_6px_#4ade80]" />
           <span className="hidden text-[10px] font-semibold text-green-400 sm:block">Online</span>
@@ -330,44 +328,3 @@ function KpiCard({ label, value, icon, accent, sub, valueClass }: {
   )
 }
 
-function DayItem({ record }: { record: MaintenanceWithClient }) {
-  const time  = formatTimeAMPM(record.scheduled_at)
-  const over  = isOverdue(record.due_date, record.status)
-  const phone = record.client?.phone
-
-  const borderMap: Record<string, string> = {
-    pending: '#FFAA00', scheduled: '#009DFF', completed: '#22c55e', cancelled: '#ef4444',
-  }
-
-  return (
-    <div className="rounded-2xl border border-[#29435D]/60 bg-[#0A1A2F]/80 p-3 transition hover:border-[#29435D]"
-      style={{ borderLeftWidth: 3, borderLeftColor: borderMap[record.status] ?? '#29435D' }}>
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 shrink-0 text-xs font-bold text-[#009DFF]">{time}</span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <p className="truncate text-sm font-bold text-white">{record.client?.full_name}</p>
-            <StatusBadge status={record.status} overdue={over} size="sm" />
-          </div>
-          {record.client?.address && (
-            <p className="truncate text-[11px] text-[#94A3B8]">{record.client.address}</p>
-          )}
-          <div className="mt-1 flex items-center gap-3 text-[11px] text-[#94A3B8]">
-            <span>{record.client?.equipment_count} equipo{(record.client?.equipment_count ?? 0) !== 1 ? 's' : ''}</span>
-            {record.price != null && <span className="font-semibold text-[#94A3B8]">${record.price.toFixed(0)}</span>}
-          </div>
-          {phone && (
-            <div className="mt-2 flex gap-2">
-              <a href={telHref(phone)} className="flex items-center gap-1 rounded-lg border border-[#29435D]/60 px-2 py-1 text-[10px] font-semibold text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white">
-                <Phone size={10} /> Llamar
-              </a>
-              <a href={whatsappHref(phone)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-lg border border-[#29435D]/60 px-2 py-1 text-[10px] font-semibold text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white">
-                <MessageCircle size={10} /> WhatsApp
-              </a>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}

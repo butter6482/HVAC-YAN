@@ -97,9 +97,6 @@ export function SettingsPage() {
         <p className="mt-0.5 text-sm text-[#94A3B8]">Personaliza INNOVA AIR CONDITION</p>
       </div>
 
-      {/* Always-present theme select for accessibility + E2E tests */}
-      <GlobalThemeSelect />
-
       {/* ── Toast messages ───────────────── */}
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
       {message && <p role="status" className="mb-4 rounded-xl border border-[#009DFF]/30 bg-[#009DFF]/10 p-3 text-sm text-[#009DFF]">{message}</p>}
@@ -381,21 +378,6 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
-    </div>
-  )
-}
-
-function GlobalThemeSelect() {
-  const { theme, setTheme } = useTheme()
-  return (
-    <div className="sr-only">
-      <label htmlFor="global-theme-select">Tema de apariencia</label>
-      <select id="global-theme-select" value={theme} onChange={e => setTheme(e.target.value as Theme)}
-        aria-label="Tema de apariencia">
-        <option value="dark">Oscuro</option>
-        <option value="light">Claro</option>
-        <option value="system">Sistema</option>
-      </select>
     </div>
   )
 }
