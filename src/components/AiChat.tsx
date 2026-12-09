@@ -1,15 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { X, Send, Loader2, Sparkles, ChevronDown, Wrench, Calendar, Users, Search } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
-
-const EDGE_BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`
-
-interface Message {
-  role: 'user' | 'assistant'
-  text: string
-  toolsUsed?: string[]
-  pending?: boolean
-}
+import { useAiChat } from '@/components/AiChatContext'
 
 const SUGGESTED = [
   { icon: Calendar,  label: '¿Qué días tengo libres esta semana?' },
@@ -17,32 +8,6 @@ const SUGGESTED = [
   { icon: Users,     label: '¿Quién es el próximo cliente?' },
   { icon: Search,    label: '¿Qué citas tiene García?' },
 ]
-
-async function askAI(
-  message: string,
-  history: { role: string; content: string }[],
-  signal: AbortSignal,
-): Promise<{ reply: string; toolsUsed?: string[] }> {
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) return { reply: 'Tu sesión expiró. Vuelve a iniciar sesión.' }
-
-  const res = await fetch(`${EDGE_BASE}/ai-chat`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session.access_token}`,
-    },
-    body: JSON.stringify({ message, history }),
-    signal,
-  })
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { error?: string }
-    return { reply: err.error ?? 'No pude procesar tu pregunta. Inténtalo de nuevo.' }
-  }
-  const data = await res.json() as { reply: string; toolsUsed?: string[] }
-  return { reply: data.reply ?? 'Sin respuesta.', toolsUsed: data.toolsUsed }
-}
 
 function ToolBadge({ tools }: { tools: string[] }) {
   if (!tools.length) return null
@@ -66,10 +31,8 @@ function ToolBadge({ tools }: { tools: string[] }) {
 }
 
 export function AiChat() {
-  const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([])
+  const { open, setOpen, messages, loading, send, inlineBar } = useAiChat()
   const [input, setInput] = useState('')
-  const [loading, setLoading] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -80,38 +43,11 @@ export function AiChat() {
     }
   }, [messages, open])
 
-  async function send(text?: string) {
+  function submit(text?: string) {
     const msg = (text ?? input).trim()
     if (!msg || loading) return
     setInput('')
-
-    const userMsg: Message = { role: 'user', text: msg }
-    const thinkingMsg: Message = { role: 'assistant', text: '', pending: true }
-
-    setMessages(prev => [...prev, userMsg, thinkingMsg])
-    setLoading(true)
-
-    const controller = new AbortController()
-    // 32s client timeout — slightly longer than the backend 25s, so backend error wins
-    const timer = setTimeout(() => controller.abort(), 32_000)
-
-    try {
-      const history = messages.map(m => ({ role: m.role, content: m.text }))
-      const { reply, toolsUsed } = await askAI(msg, history, controller.signal)
-      setMessages(prev => [
-        ...prev.slice(0, -1),
-        { role: 'assistant', text: reply, toolsUsed: toolsUsed ?? [] },
-      ])
-    } catch (e) {
-      const isAbort = (e as Error)?.name === 'AbortError'
-      setMessages(prev => [
-        ...prev.slice(0, -1),
-        { role: 'assistant', text: isAbort ? 'Tiempo de espera agotado. Intenta de nuevo.' : 'Error de conexión. Verifica tu red e inténtalo de nuevo.' },
-      ])
-    } finally {
-      clearTimeout(timer)
-      setLoading(false)
-    }
+    void send(msg)
   }
 
   const hasMessages = messages.length > 0
@@ -121,8 +57,8 @@ export function AiChat() {
       {/* FAB */}
       <button
         aria-label={open ? 'Cerrar asistente IA' : 'Abrir asistente INNOVA IA'}
-        onClick={() => setOpen(o => !o)}
-        className="innova-fab fixed bottom-24 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 active:scale-95 md:bottom-6"
+        onClick={() => setOpen(!open)}
+        className={`innova-fab fixed bottom-24 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 active:scale-95 md:bottom-6 ${inlineBar && !open ? 'md:hidden' : ''}`}
       >
         {open
           ? <ChevronDown size={22} className="text-white" />
@@ -167,7 +103,7 @@ export function AiChat() {
                   {SUGGESTED.map(({ icon: Icon, label }) => (
                     <button
                       key={label}
-                      onClick={() => void send(label)}
+                      onClick={() => submit(label)}
                       className="innova-suggestion flex flex-col gap-1.5 rounded-xl p-2.5 text-left transition-colors"
                     >
                       <Icon size={14} className="text-sky-500 shrink-0" />
@@ -214,13 +150,13 @@ export function AiChat() {
               type="text"
               value={input}
               onChange={e => setInput(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && !e.shiftKey && void send()}
+              onKeyDown={e => e.key === 'Enter' && !e.shiftKey && submit()}
               placeholder="Pregunta algo sobre tu agenda…"
               className="innova-chat-input flex-1 rounded-xl px-3 py-2.5 text-sm"
               disabled={loading}
             />
             <button
-              onClick={() => void send()}
+              onClick={() => submit()}
               disabled={loading || !input.trim()}
               aria-label="Enviar"
               className="innova-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"

@@ -13,14 +13,18 @@ import { isSupabaseConfigured } from '@/lib/supabase'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 import { AiChat } from '@/components/AiChat'
 import { GlobalThemeSelect } from '@/components/GlobalThemeSelect'
+import { AiChatProvider } from '@/components/AiChatContext'
+import { AmbientBackground } from '@/components/AmbientBackground'
 
 function ProtectedLayout() {
   return (
+    <AiChatProvider>
     <div className="app-shell flex min-h-screen">
       {/* Always mounted — never inside a display:none container */}
       <GlobalThemeSelect />
+      <AmbientBackground />
       <Sidebar />
-      <main className="min-w-0 flex-1">
+      <main className="relative min-w-0 flex-1">
         <AppHeader />
         <Routes>
           <Route path="/"                        element={<DashboardPage />} />
@@ -36,6 +40,7 @@ function ProtectedLayout() {
       <BottomNav />
       <AiChat />
     </div>
+    </AiChatProvider>
   )
 }
 

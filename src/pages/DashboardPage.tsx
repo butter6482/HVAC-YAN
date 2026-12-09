@@ -2,19 +2,24 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Users, Wrench, ChevronLeft, ChevronRight, CalendarPlus,
-  Bell, TrendingUp, Calendar as CalIcon, Clock, Sparkles,
+  Bell, TrendingUp, Calendar as CalIcon, Clock,
 } from 'lucide-react'
 import { useDashboardStats, useMaintenanceActions } from '@/hooks/useMaintenanceRecords'
 import { useClients } from '@/hooks/useClients'
 import { StatusModal } from '@/components/StatusModal'
 import ScheduleModal from '@/components/ScheduleModal'
 import { MaintenanceCard } from '@/components/MaintenanceCard'
+import { DashboardAiBar } from '@/components/DashboardAiBar'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { useAuth } from '@/hooks/useAuth'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { monthName } from '@/utils/format'
 
 const DAY_LABELS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
+
+const STATUS_ACCENT: Record<string, string> = {
+  pending: '#FFAA00', scheduled: '#009DFF', completed: '#22c55e', cancelled: '#ef4444',
+}
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -148,28 +153,28 @@ export function DashboardPage() {
           label="Mantenimientos hoy"
           value={todayRecords.length}
           icon={<CalIcon size={20} />}
-          accent="#009DFF"
+          accent="#38BDF8" glow="blue"
           sub={`+${todayRecords.filter(r => r.status === 'scheduled').length} confirmados`}
         />
         <KpiCard
           label="Pendientes"
           value={stats.pending}
           icon={<Clock size={20} />}
-          accent="#FFAA00"
+          accent="#FFAA00" glow="orange"
           sub={stats.overdue > 0 ? `${stats.overdue} vencidos` : 'Sin vencidos'}
         />
         <KpiCard
           label="Clientes activos"
           value={clients.length}
           icon={<Users size={20} />}
-          accent="#009DFF"
+          accent="#22D3EE" glow="cyan"
           sub="En el sistema"
         />
         <KpiCard
           label="Ingresos del mes"
           value={`$${totalRevenue.toFixed(0)}`}
           icon={<TrendingUp size={20} />}
-          accent="#FFAA00"
+          accent="#FFB81C" glow="orange"
           sub="Servicios completados"
           valueClass="text-[#FFAA00]"
         />
@@ -179,88 +184,97 @@ export function DashboardPage() {
       <div className="mb-4 grid gap-4 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_420px]">
 
         {/* Calendar */}
-        <div className="rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm lg:p-5">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="glass-card glow-blue rounded-2xl p-4 lg:p-5">
+          <div className="mb-3 flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#38BDF8]/40 bg-[#009DFF]/10 text-[#5CC8FF]" aria-hidden="true">
+              <CalIcon size={20} />
+            </span>
+            <h2 className="text-lg font-extrabold tracking-tight text-white">Calendario de Mantenimientos</h2>
+          </div>
+          <div className="mb-3 flex items-center justify-between">
             <button onClick={() => { if (month === 1) { setYear(y => y-1); setMonth(12) } else setMonth(m => m-1) }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#29435D]/70 bg-[#0A1A2F] text-[#CBD5E1] transition hover:border-[#38BDF8]/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
               aria-label="Mes anterior">
               <ChevronLeft size={18} />
             </button>
-            <h2 className="text-base font-extrabold capitalize tracking-tight text-white">
-              {monthName(month)} <span className="text-[#009DFF]">{year}</span>
-            </h2>
+            <h3 className="text-base font-extrabold capitalize tracking-tight text-white">
+              {monthName(month)} <span className="text-[#38BDF8]">{year}</span>
+            </h3>
             <button onClick={() => { if (month === 12) { setYear(y => y+1); setMonth(1) } else setMonth(m => m+1) }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#29435D]/70 bg-[#0A1A2F] text-[#CBD5E1] transition hover:border-[#38BDF8]/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
               aria-label="Mes siguiente">
               <ChevronRight size={18} />
             </button>
           </div>
 
-          {/* Day labels */}
-          <div className="mb-2 grid grid-cols-7 text-center">
-            {DAY_LABELS.map((d, i) => (
-              <span key={i} className="pb-2 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]/70">{d.slice(0,1)}</span>
-            ))}
-          </div>
-
-          {/* Grid */}
-          <div className="grid grid-cols-7 gap-y-0.5">
-            {cells.map((day, i) => {
-              if (day < 1 || day > daysInMonth) return <span key={i} className="h-12" />
-              const date  = `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`
-              const isToday    = date === todayStr && isCurrentMonth
-              const isSelected = day === selectedDay
-              const dots = dotColors(day)
-              return (
-                <button key={i} onClick={() => { userPicked.current = true; setSelectedDay(day) }}
-                  aria-label={`${day} de ${monthName(month)}`}
-                  aria-pressed={isSelected}
-                  className="group flex flex-col items-center gap-0.5 rounded-xl py-1 transition-colors hover:bg-[#009DFF]/8">
-                  <span className={`inline-flex h-9 w-9 items-center justify-center rounded-xl text-sm font-semibold transition-all
-                    ${isSelected
-                      ? 'bg-gradient-to-br from-[#009DFF] to-[#003B70] text-white shadow-[0_0_0_2px_#009DFF,0_6px_18px_-6px_rgb(0_157_255_/_0.6)]'
-                      : isToday
-                        ? 'bg-[#FFAA00]/15 font-extrabold text-[#FFAA00] ring-1 ring-[#FFAA00]'
-                        : 'text-[#94A3B8] group-hover:text-white'
+          <div className="overflow-hidden rounded-xl border border-[#29435D]/70 bg-[#29435D]/40">
+            <div className="grid grid-cols-7 gap-px">
+              {DAY_LABELS.map(d => (
+                <span key={d} className="bg-[#0C1B2E]/95 py-2 text-center text-xs font-bold text-[#CBD5E1]">{d}</span>
+              ))}
+              {cells.map((day, i) => {
+                if (day < 1 || day > daysInMonth) {
+                  return (
+                    <span key={i} aria-hidden="true" className="flex h-12 items-start justify-center bg-[#08121F]/70 pt-1.5 text-sm text-[#94A3B8]/45 sm:h-[3.6rem]">
+                      {new Date(year, month - 1, day).getDate()}
+                    </span>
+                  )
+                }
+                const date  = `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`
+                const isToday    = date === todayStr && isCurrentMonth
+                const isSelected = day === selectedDay
+                const dots = dotColors(day)
+                return (
+                  <button key={i} onClick={() => { userPicked.current = true; setSelectedDay(day) }}
+                    aria-label={`${day} de ${monthName(month)}`}
+                    aria-pressed={isSelected}
+                    className={`group relative flex h-12 cursor-pointer flex-col items-center justify-start gap-1 pt-1.5 outline-none transition-colors focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#38BDF8] sm:h-[3.6rem] ${
+                      isSelected
+                        ? 'z-[1] bg-gradient-to-b from-[#0A84FF]/45 to-[#0A5FD0]/25 shadow-[inset_0_0_0_2px_#38BDF8,0_0_22px_-4px_rgb(56_189_248_/_0.7)]'
+                        : 'bg-[#0A1A2F]/85 hover:bg-[#12304F]/90'
                     }`}>
-                    {day}
-                  </span>
-                  <span className="flex h-2 gap-0.5" aria-hidden="true">
-                    {dots.slice(0, 3).map((color, j) => (
-                      <span key={j} style={{ background: color }} className="h-1.5 w-1.5 rounded-full" />
-                    ))}
-                  </span>
-                </button>
-              )
-            })}
+                    <span className={`text-sm font-bold transition ${
+                      isSelected ? 'text-white'
+                        : isToday ? 'rounded-md bg-[#FFAA00]/20 px-1.5 text-[#FFB81C] ring-1 ring-[#FFAA00]'
+                        : 'text-white/90 group-hover:text-white'
+                    }`}>{day}</span>
+                    <span className="flex h-2 gap-1" aria-hidden="true">
+                      {dots.slice(0, 3).map((color, j) => (
+                        <span key={j} style={{ background: color, boxShadow: `0 0 6px ${color}` }} className="h-2 w-2 rounded-full" />
+                      ))}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {/* Legend */}
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-[#29435D]/40 pt-3 text-[10px] text-[#94A3B8]">
-            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#009DFF]" aria-hidden="true"/>Confirmado ({stats.scheduled})</span>
-            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#FFAA00]" aria-hidden="true"/>Pendiente ({stats.pending})</span>
-            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-green-400" aria-hidden="true"/>Completado ({stats.completed})</span>
-            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-red-400" aria-hidden="true"/>Cancelado ({stats.cancelled})</span>
+          <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1.5 pt-1 text-xs text-[#CBD5E1]">
+            <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#009DFF] shadow-[0_0_6px_#009DFF]" aria-hidden="true"/>Confirmado ({stats.scheduled})</span>
+            <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#FFAA00] shadow-[0_0_6px_#FFAA00]" aria-hidden="true"/>Pendiente ({stats.pending})</span>
+            <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-green-400 shadow-[0_0_6px_#4ade80]" aria-hidden="true"/>Completado ({stats.completed})</span>
+            <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-red-400 shadow-[0_0_6px_#f87171]" aria-hidden="true"/>Cancelado ({stats.cancelled})</span>
           </div>
         </div>
 
         {/* Agenda del día */}
         <div className="flex flex-col gap-3">
           {/* Day header */}
-          <div className="rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm">
+          <div className="glass-card glow-blue rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#009DFF]">Agenda del</p>
-                <h3 className="mt-0.5 text-sm font-extrabold capitalize text-white">
+                <p className="text-lg font-extrabold leading-tight text-white">Agenda del Día</p>
+                <h3 className="mt-0.5 text-sm capitalize text-[#CBD5E1]">
                   {new Date(year, month-1, selectedDay).toLocaleDateString('es-PR', { weekday: 'long', day: 'numeric', month: 'long' })}
                 </h3>
               </div>
               <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${
                 dayRecords.length === 0
                   ? 'bg-[#29435D]/60 text-[#94A3B8]'
-                  : 'bg-[#009DFF]/15 text-[#009DFF]'
+                  : 'border border-[#38BDF8]/40 bg-[#009DFF]/15 text-[#7DD3FC]'
               }`}>
-                {dayRecords.length === 0 ? 'Sin visitas' : `${dayRecords.length} visita${dayRecords.length > 1 ? 's' : ''}`}
+                {dayRecords.length === 0 ? 'Sin visitas' : `${dayRecords.length} mantenimiento${dayRecords.length > 1 ? 's' : ''}`}
               </span>
             </div>
           </div>
@@ -277,22 +291,23 @@ export function DashboardPage() {
               <p className="pt-1 text-xs font-bold uppercase tracking-widest text-[#009DFF]">Próximas visitas</p>
             )}
             {(dayRecords.length ? dayRecords : upcoming).map(r => (
-              <MaintenanceCard key={r.id} record={r}
-                onStatusChange={(_id, status, rec) => {
-                  if (status === 'scheduled') setScheduleTarget(rec)
-                  else setModal({ record: rec, target: status })
-                }} />
+              <div key={r.id} className="relative rounded-2xl"
+                style={{ boxShadow: `0 0 26px -14px ${STATUS_ACCENT[r.status] ?? '#29435D'}` }}>
+                <span aria-hidden="true" className="absolute bottom-3 left-0 top-3 z-10 w-1 rounded-full"
+                  style={{ background: STATUS_ACCENT[r.status] ?? '#29435D', boxShadow: `0 0 12px ${STATUS_ACCENT[r.status] ?? '#29435D'}` }} />
+                <MaintenanceCard record={r}
+                  onStatusChange={(_id, status, rec) => {
+                    if (status === 'scheduled') setScheduleTarget(rec)
+                    else setModal({ record: rec, target: status })
+                  }} />
+              </div>
             ))}
           </div>
 
           {/* CTA */}
           <button
             onClick={() => navigate('/clientes')}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold text-white transition-all hover:scale-[1.02] active:scale-[0.98]"
-            style={{
-              background: 'linear-gradient(135deg, #FFAA00 0%, #FF8C00 100%)',
-              boxShadow: '0 8px 24px -8px rgb(255 170 0 / 0.5)',
-            }}
+            className="btn-glow-orange flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-extrabold text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <CalendarPlus size={16} />
             Programar Mantenimiento
@@ -301,23 +316,7 @@ export function DashboardPage() {
       </div>
 
       {/* ── AI Bar ──────────────────────────────── */}
-      <div className="rounded-2xl border border-[#009DFF]/25 bg-[#142437]/80 p-3 backdrop-blur-sm sm:p-4"
-        style={{ boxShadow: '0 0 0 1px rgb(0 157 255 / 0.1), 0 8px 32px -12px rgb(0 157 255 / 0.2)' }}>
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#009DFF] to-[#003B70] shadow-[0_4px_14px_-4px_rgb(0_157_255_/_0.5)]">
-            <Sparkles size={18} className="text-white" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-white">INNOVA AI</p>
-            <p className="text-[10px] text-[#94A3B8]">Asistente inteligente HVAC</p>
-          </div>
-          <div className="hidden flex-1 items-center gap-2 rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] px-3 py-2 sm:flex">
-            <span className="flex-1 text-xs text-[#94A3B8]">¿En qué puedo ayudarte hoy? (ej. programar, consultar agenda...)</span>
-          </div>
-          <span className="flex h-2 w-2 rounded-full bg-green-400 shadow-[0_0_6px_#4ade80]" />
-          <span className="hidden text-[10px] font-semibold text-green-400 sm:block">Online</span>
-        </div>
-      </div>
+      <DashboardAiBar />
 
       {/* Modals */}
       {modal && (
@@ -332,24 +331,27 @@ export function DashboardPage() {
   )
 }
 
-function KpiCard({ label, value, icon, accent, sub, valueClass }: {
+function KpiCard({ label, value, icon, accent, glow, sub, valueClass }: {
   label: string; value: string | number; icon: React.ReactNode
-  accent: string; sub: string; valueClass?: string
+  accent: string; glow: 'blue' | 'orange' | 'cyan' | 'green'; sub: string; valueClass?: string
 }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm transition hover:border-[#29435D]"
-      style={{ boxShadow: `0 0 0 1px ${accent}08` }}>
-      <div className="absolute right-3 top-3 h-16 w-16 rounded-full opacity-10"
-        style={{ background: `radial-gradient(circle, ${accent}, transparent)` }} aria-hidden="true" />
-      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl"
-        style={{ background: `${accent}18`, color: accent }}>
-        {icon}
+    <div className={`glass-card glow-${glow} overflow-hidden rounded-2xl p-4`}>
+      <div className="pointer-events-none absolute -right-6 -top-6 h-28 w-28 rounded-full opacity-25 blur-2xl"
+        style={{ background: accent }} aria-hidden="true" />
+      <div className="relative flex flex-col items-start gap-2 sm:flex-row sm:gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
+          style={{ background: `${accent}1F`, color: accent, borderColor: `${accent}55`, boxShadow: `0 0 16px -4px ${accent}88` }}>
+          {icon}
+        </div>
+        <div className="min-w-0 max-w-full">
+          <p className="text-sm font-semibold text-[#E2E8F0] sm:truncate">{label}</p>
+          <p className={`break-words text-2xl font-extrabold sm:text-3xl leading-tight tracking-tight text-white ${valueClass ?? ''}`}>{value}</p>
+        </div>
       </div>
-      <p className={`text-2xl font-extrabold tracking-tight text-white ${valueClass ?? ''}`}>{value}</p>
-      <p className="mt-0.5 text-xs font-semibold text-[#94A3B8]">{label}</p>
       {sub && (
-        <p className="mt-1.5 flex items-center gap-1 text-[10px] font-medium" style={{ color: accent }}>
-          <Wrench size={10} className="shrink-0" />{sub}
+        <p className="relative mt-2 flex items-center gap-1 text-xs font-semibold" style={{ color: accent }}>
+          <Wrench size={11} className="shrink-0" aria-hidden="true" />{sub}
         </p>
       )}
     </div>
