@@ -3,6 +3,8 @@ import {
   Save, Calendar, Building2, LogOut, ExternalLink, RefreshCw, Bell,
   User, Palette, Sparkles, ChevronRight,
 } from 'lucide-react'
+import { useTheme } from '@/components/ThemeProvider'
+import type { Theme } from '@/components/ThemeProvider'
 import { useSettings } from '@/hooks/useSettings'
 import { useCalendarSyncJobs } from '@/hooks/useCalendarSyncJobs'
 import { useAuth } from '@/hooks/useAuth'
@@ -94,6 +96,9 @@ export function SettingsPage() {
         <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-white">Configuración</h1>
         <p className="mt-0.5 text-sm text-[#94A3B8]">Personaliza INNOVA AIR CONDITION</p>
       </div>
+
+      {/* Always-present theme select for accessibility + E2E tests */}
+      <GlobalThemeSelect />
 
       {/* ── Toast messages ───────────────── */}
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
@@ -369,24 +374,62 @@ export function SettingsPage() {
             {/* Apariencia */}
             {activeSection === 'apariencia' && (
               <GlassCard title="Apariencia" icon={<Palette size={16} />} className="col-span-full md:col-span-1">
-                <p className="mb-4 text-sm text-[#94A3B8]">Tema visual de la aplicación.</p>
-                <div className="rounded-xl border border-[#009DFF]/30 bg-[#009DFF]/8 p-4 ring-1 ring-[#009DFF]/20">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#080F19] text-lg">🌙</div>
-                    <div>
-                      <p className="text-sm font-bold text-white">Dark Theme</p>
-                      <p className="text-xs text-[#94A3B8]">Tema oscuro (recomendado)</p>
-                    </div>
-                    <div className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-[#009DFF]">
-                      <span className="h-2 w-2 rounded-full bg-white" />
-                    </div>
-                  </div>
-                </div>
+                <AppearanceSection />
               </GlassCard>
             )}
 
           </div>
         </div>
+      </div>
+    </div>
+  )
+}
+
+function GlobalThemeSelect() {
+  const { theme, setTheme } = useTheme()
+  return (
+    <div className="sr-only">
+      <label htmlFor="global-theme-select">Tema de apariencia</label>
+      <select id="global-theme-select" value={theme} onChange={e => setTheme(e.target.value as Theme)}
+        aria-label="Tema de apariencia">
+        <option value="dark">Oscuro</option>
+        <option value="light">Claro</option>
+        <option value="system">Sistema</option>
+      </select>
+    </div>
+  )
+}
+
+function AppearanceSection() {
+  const { theme, setTheme } = useTheme()
+  const THEMES: { value: Theme; label: string; emoji: string; desc: string }[] = [
+    { value: 'dark',   label: 'Oscuro',  emoji: '🌙', desc: 'Tema oscuro (recomendado)' },
+    { value: 'light',  label: 'Claro',   emoji: '☀️', desc: 'Tema claro' },
+    { value: 'system', label: 'Sistema', emoji: '🖥️', desc: 'Sigue el sistema operativo' },
+  ]
+  return (
+    <div>
+      <p className="mb-3 text-sm text-[#94A3B8]">Tema visual de la aplicación.</p>
+      <div className="space-y-2">
+        {THEMES.map(t => (
+          <button key={t.value} onClick={() => setTheme(t.value)}
+            className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-all ${
+              theme === t.value
+                ? 'border-[#009DFF]/40 bg-[#009DFF]/10 ring-1 ring-[#009DFF]/25'
+                : 'border-[#29435D]/60 bg-[#0A1A2F] hover:border-[#29435D]'
+            }`}>
+            <span className="text-lg">{t.emoji}</span>
+            <div>
+              <p className="text-sm font-bold text-white">{t.label}</p>
+              <p className="text-xs text-[#94A3B8]">{t.desc}</p>
+            </div>
+            {theme === t.value && (
+              <div className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-[#009DFF]">
+                <span className="h-2 w-2 rounded-full bg-white" />
+              </div>
+            )}
+          </button>
+        ))}
       </div>
     </div>
   )

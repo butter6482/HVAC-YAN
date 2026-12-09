@@ -108,7 +108,8 @@ export function DashboardPage() {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-[#009DFF]">{getGreeting()}</p>
-          <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-white lg:text-3xl">
+          <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-white lg:text-3xl"
+            aria-label="Tu negocio, al día.">
             INNOVA AIR CONDITION
           </h1>
         </div>

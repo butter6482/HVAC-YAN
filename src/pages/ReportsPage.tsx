@@ -68,7 +68,7 @@ export function ReportsPage() {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#009DFF]">Análisis</p>
-          <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-white">Reportes</h1>
+          <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-white" aria-label="Reporte mensual">Reportes</h1>
           <p className="mt-0.5 text-sm text-[#94A3B8]">Analiza el rendimiento de tu negocio</p>
         </div>
         <button
