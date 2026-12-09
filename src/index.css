@@ -102,6 +102,26 @@
   }
   .page-content { animation: page-enter 220ms ease-out; }
   .calendar-today { box-shadow: inset 0 0 0 1.5px #009DFF; }
+
+  /* Agenda page — calendar cell states */
+  .agenda-day-selected {
+    background: linear-gradient(135deg, #009DFF 0%, #0070C0 100%);
+    color: #fff;
+    box-shadow: 0 0 0 2px #009DFF, 0 6px 18px -6px rgb(0 157 255 / 0.65);
+  }
+  .dark .agenda-day-selected {
+    box-shadow: 0 0 0 2px #4DC4FF, 0 6px 18px -6px rgb(0 157 255 / 0.75);
+  }
+  .agenda-day-today {
+    background: rgb(255 170 0 / .15);
+    color: #B45309;
+    box-shadow: 0 0 0 1.5px #FFAA00;
+    font-weight: 800;
+  }
+  .dark .agenda-day-today {
+    background: rgb(255 170 0 / .2);
+    color: #FFAA00;
+  }
   .input {
     @apply w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm
            focus:outline-none focus:ring-2 focus:ring-primary-500 bg-surface;
