@@ -106,17 +106,23 @@ export function AgendaPage() {
                   aria-label={`${day} de ${monthName(month)}`}
                   aria-current={isToday ? 'date' : undefined}
                   aria-pressed={isSelected}
-                  className={`relative flex aspect-square flex-col items-center justify-center rounded-xl text-xs font-medium transition-colors
-                    ${isSelected ? 'bg-gray-900 text-white' : isToday ? 'bg-primary-50 text-primary-600 font-extrabold' : 'text-gray-700 hover:bg-gray-100'}`}
+                  className="relative flex flex-col items-center gap-0.5 py-1 rounded-xl text-xs font-medium transition-colors hover:bg-gray-100 w-full"
                 >
-                  {day}
-                  {dots.length > 0 && (
-                    <span className="absolute bottom-0.5 flex gap-0.5" aria-hidden="true">
-                      {dots.slice(0, 3).map((color, j) => (
-                        <span key={j} style={{ background: color }} className="h-1 w-1 rounded-full" />
-                      ))}
-                    </span>
-                  )}
+                  {/* Número del día — nunca tapado por el indicador */}
+                  <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-colors
+                    ${isSelected
+                      ? 'bg-gray-900 text-white ring-2 ring-gray-900 ring-offset-1'
+                      : isToday
+                        ? 'bg-primary-100 text-primary-700 font-extrabold'
+                        : 'text-gray-700'}`}>
+                    {day}
+                  </span>
+                  {/* Dots debajo del número */}
+                  <span className="flex gap-0.5 h-1.5" aria-hidden="true">
+                    {dots.slice(0, 3).map((color, j) => (
+                      <span key={j} style={{ background: color }} className="h-1 w-1 rounded-full" />
+                    ))}
+                  </span>
                 </button>
               )
             })}

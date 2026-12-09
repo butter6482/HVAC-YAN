@@ -170,8 +170,8 @@ export const STATUS_LABELS: Record<MaintenanceStatus, string> = {
 }
 
 export const STATUS_COLORS: Record<MaintenanceStatus, string> = {
-  pending:   'bg-yellow-100 text-yellow-800 border-yellow-300',
-  scheduled: 'bg-blue-100 text-blue-800 border-blue-300',
-  completed: 'bg-green-100 text-green-800 border-green-300',
-  cancelled: 'bg-red-100 text-red-800 border-red-300',
+  pending:   'bg-yellow-100 text-yellow-900 border-yellow-300',
+  scheduled: 'bg-blue-100 text-blue-900 border-blue-300',
+  completed: 'bg-green-100 text-green-900 border-green-300',
+  cancelled: 'bg-red-100 text-red-900 border-red-300',
 }

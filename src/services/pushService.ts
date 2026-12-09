@@ -35,8 +35,10 @@ export async function subscribePush(): Promise<{ error: string | null }> {
     })
 
     const json = sub.toJSON()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' }
     const { error } = await supabase.from('push_subscriptions').upsert(
-      { endpoint: json.endpoint!, p256dh: json.keys?.p256dh, auth: json.keys?.auth },
+      { user_id: user.id, endpoint: json.endpoint!, p256dh: json.keys?.p256dh, auth: json.keys?.auth },
       { onConflict: 'user_id,endpoint' }
     )
     return { error: error?.message ?? null }
