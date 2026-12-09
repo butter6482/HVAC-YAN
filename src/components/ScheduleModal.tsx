@@ -34,24 +34,24 @@ export default function ScheduleModal({ record, onConfirm, onClose }: Props) {
   }
   return <Modal title={record.scheduled_at ? 'Cambiar fecha y hora' : 'Confirmar mantenimiento'} onClose={onClose} busy={loading}>
     <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">
-      <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
-        <p className="font-semibold text-gray-900">{record.client.full_name}</p>
-        <p className="mt-1 text-sm text-gray-500">{record.client.address || 'Sin dirección'}</p>
+      <div className="rounded-2xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 p-4">
+        <p className="font-semibold text-gray-900 dark:text-white">{record.client.full_name}</p>
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{record.client.address || 'Sin dirección'}</p>
         <p className="mt-2 text-xs text-secondary">Puerto Rico · UTC−04:00</p>
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <label className="block text-sm font-medium text-gray-700">Fecha<input className="input mt-2" type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
-        <label className="block text-sm font-medium text-gray-700">Hora de llegada<input className="input mt-2" type="time" required value={time} onChange={e => setTime(e.target.value)} /></label>
-        <label className="block text-sm font-medium text-gray-700">Duración (horas)<input className="input mt-2" type="number" min="0.5" max="12" step="0.5" required value={duration} onChange={e => setDuration(Number(e.target.value))} /></label>
-        <label className="block text-sm font-medium text-gray-700">Precio del servicio ($)<input className="input mt-2" type="number" min="0" max="99999999.99" step="0.01" value={price ?? ''} onChange={e => setPrice(e.target.value === '' ? null : Number(e.target.value))} /></label>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Fecha<input className="input mt-2" type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Hora de llegada<input className="input mt-2" type="time" required value={time} onChange={e => setTime(e.target.value)} /></label>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Duración (horas)<input className="input mt-2" type="number" min="0.5" max="12" step="0.5" required value={duration} onChange={e => setDuration(Number(e.target.value))} /></label>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Precio del servicio ($)<input className="input mt-2" type="number" min="0" max="99999999.99" step="0.01" value={price ?? ''} onChange={e => setPrice(e.target.value === '' ? null : Number(e.target.value))} /></label>
       </div>
-      <div className="rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm text-gray-700" aria-live="polite">
+      <div className="rounded-2xl border border-primary-200 dark:border-primary-700/40 bg-primary-50 dark:bg-primary-900/20 p-4 text-sm text-gray-700 dark:text-gray-300" aria-live="polite">
         {end ? <>Finaliza: <strong>{end.slice(0, 10)} · {end.slice(11, 16)}</strong></> : 'Revisa la fecha, hora y duración.'}
-        <p className="mt-2 text-xs text-gray-500">Se actualizará la misma cita en azul, sin crear una copia.</p>
+        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Se actualizará la misma cita en azul, sin crear una copia.</p>
       </div>
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <div className="flex gap-3">
-        <button type="button" disabled={loading} onClick={onClose} className="flex-1 rounded-xl border border-gray-300 py-3 text-sm font-semibold">Cancelar</button>
+        <button type="button" disabled={loading} onClick={onClose} className="flex-1 rounded-xl border border-gray-300 dark:border-white/15 py-3 text-sm font-semibold dark:text-gray-300">Cancelar</button>
         <button disabled={loading} className="flex-1 rounded-xl bg-primary-600 py-3 text-sm font-semibold text-white disabled:opacity-50">{loading ? 'Guardando…' : 'Confirmar cita'}</button>
       </div>
     </form>
