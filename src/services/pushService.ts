@@ -35,10 +35,17 @@ export async function subscribePush(): Promise<{ error: string | null }> {
     })
 
     const json = sub.toJSON()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' }
+    // getSession() triggers auto-refresh if the access token is near expiry,
+    // ensuring auth.uid() is non-null in the subsequent PostgREST request.
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.user) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' }
+
+    const p256dh = json.keys?.p256dh
+    const auth = json.keys?.auth
+    if (!p256dh || !auth) return { error: 'El navegador no devolvió las claves de cifrado necesarias.' }
+
     const { error } = await supabase.from('push_subscriptions').upsert(
-      { user_id: user.id, endpoint: json.endpoint!, p256dh: json.keys?.p256dh, auth: json.keys?.auth },
+      { user_id: session.user.id, endpoint: json.endpoint!, p256dh, auth },
       { onConflict: 'user_id,endpoint' }
     )
     return { error: error?.message ?? null }
