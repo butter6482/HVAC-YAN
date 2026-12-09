@@ -49,6 +49,7 @@ export function useClients(includeInactive = false) {
           if (linkError) warning='Cliente guardado. El evento está en Google; reintenta sincronizar desde Inicio para guardar su enlace.'
         }
       }
+      else warning='Cliente guardado. Su cita sigue pendiente, pero aún no aparece en Google: conecta y elige un calendario en Configuración para sincronizarla en amarillo.'
     } catch { warning='Cliente guardado. No se pudo sincronizar con Google Calendar; reintenta desde Inicio.' }
     await fetchClients()
     return {error:null,data:client,warning}

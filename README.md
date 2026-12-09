@@ -146,3 +146,9 @@ Database changes are atomic and owner-scoped. Calendar deletion runs after datab
 
 New Calendar events and rescheduled visits explicitly use email + popup reminders 10080 minutes (7 days) before the event starts. Status changes clear reminders for completed/cancelled visits and restore them for pending/scheduled visits. Reminder delivery is handled by Google Calendar, to the connected Google account (not report_email). Phone alerts require Calendar notifications and account sync enabled; these are not SMS or WhatsApp. No Resend key or new database migration is needed.
 Existing linked events require a one-time reminder-only backfill; changing application code does not retroactively modify Google events. Do not recreate events or send invitations for this backfill. Events created less than a week in advance cannot receive a reminder retroactively.
+
+## Pending yellow events
+
+Creation writes a pending yellow Google event immediately when a calendar is selected. If Google is not configured or rejects the request, the client remains saved and a visible warning explains the missing synchronization.
+Opening Inicio, verifying an existing Google connection, or selecting a calendar repairs retained unlinked pending visits across all months, not only the month displayed. Retry uses the visit's deterministic event ID, without changing its pending status or duplicating it. Confirmation changes that same event to blue, waiting for any in-flight pending insert so it cannot overwrite the confirmed visit.
+Pending visits without an arrival time are all-day events: check the scheduled date and the Todo el día section in Google Calendar, including future months.

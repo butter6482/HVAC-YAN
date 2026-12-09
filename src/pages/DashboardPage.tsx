@@ -8,7 +8,7 @@ import { StatusModal } from '@/components/StatusModal'
 import ScheduleModal from '@/components/ScheduleModal'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { MaintenanceMonth } from '@/components/MaintenanceMonth'
-import { ensurePendingEvent, syncPendingMaintenances, createCalendarEvent, updateCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
+import { syncPendingMaintenances, createCalendarEvent, updateCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
 import { GCAL_COLOR_BY_STATUS } from '@/types'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { monthName } from '@/utils/format'
@@ -26,7 +26,6 @@ export function DashboardPage() {
   const { clients } = useClients()
   const { settings } = useSettings()
   const actions = useMaintenanceActions()
-  const { linkCalendarEvent } = actions
   const syncingPending = useRef(new Set<string>())
   const [syncError, setSyncError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
@@ -34,19 +33,18 @@ export function DashboardPage() {
   useEffect(() => {
     const calendarId = settings?.selected_calendar_id
     if (!calendarId) return
-    const missingEvents = records.filter(record => record.status === 'pending' && !record.google_event_id && !syncingPending.current.has(record.id))
-    if (!missingEvents.length) return
-    missingEvents.forEach(record => syncingPending.current.add(record.id))
-    void Promise.all(missingEvents.map(async record => {
-      try {
-        const event = await ensurePendingEvent(record, calendarId)
-        if (!event.eventId) throw new Error(event.error ?? 'No se pudo crear la cita pendiente.')
-        const result = await linkCalendarEvent(record.id, event.eventId, calendarId)
-        if (result.error) throw new Error('La cita existe en Google, pero no se pudo guardar el enlace. Reintenta para recuperar la misma cita.')
-        return true
-      } catch (error) { setSyncError(error instanceof Error ? error.message : 'No se pudo sincronizar.'); return false }
-    })).then(results => { if (results.some(Boolean)) void refresh() })
-  }, [records, refresh, linkCalendarEvent, settings?.selected_calendar_id, retry])
+    // A missing yellow event may belong to a future month, not the open agenda.
+    const attempt = `${calendarId}:${retry}`
+    if (syncingPending.current.has(attempt)) return
+    syncingPending.current.add(attempt)
+    setSyncError(null)
+    void syncPendingMaintenances(calendarId).then(count => {
+      if (count) void refresh()
+    }).catch(error => {
+      setSyncError(error instanceof Error ? error.message : 'No se pudo sincronizar.')
+      void refresh()
+    })
+  }, [refresh, settings?.selected_calendar_id, retry])
 
   const filtered = filterStatus === 'all'
     ? records
@@ -162,7 +160,7 @@ export function DashboardPage() {
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
       )}
 
-      {syncError && <div role="alert" className="rounded-2xl border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">{syncError}<button className="ml-3 underline" onClick={() => { if (settings?.selected_calendar_id) void syncPendingMaintenances(settings.selected_calendar_id).then(() => { syncingPending.current.clear(); setSyncError(null); setRetry(value => value + 1); void refresh() }).catch(error => setSyncError(error.message)) }}>Reintentar sincronización</button></div>}
+      {syncError && <div role="alert" className="rounded-2xl border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">{syncError}<button className="ml-3 underline" onClick={() => setRetry(value => value + 1)}>Reintentar sincronización</button></div>}
       {/* Stats grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Clientes activos" value={clients.length} Icon={Users} color="text-primary-600" />
