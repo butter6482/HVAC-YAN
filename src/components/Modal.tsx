@@ -31,7 +31,7 @@ export function Modal({ title, children, onClose, busy = false }: {
     <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy} className="modal-panel w-full max-w-lg overflow-y-auto rounded-3xl">
       <div className="modal-heading flex items-center justify-between gap-3 border-b p-5">
         <h2 id={titleId} className="text-lg font-bold text-gray-900 dark:text-white">{title}</h2>
-        <button type="button" disabled={busy} aria-label="Cerrar ventana" onClick={onClose} className="rounded-xl p-2 hover:bg-gray-100"><X size={20} /></button>
+        <button type="button" disabled={busy} aria-label="Cerrar ventana" onClick={onClose} className="rounded-xl p-2 hover:bg-gray-100 dark:hover:bg-white/8 dark:text-gray-400"><X size={20} /></button>
       </div>
       {children}
     </div>
