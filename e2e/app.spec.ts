@@ -523,3 +523,69 @@ test('dashboard has no critical accessibility violations', async ({page}) => {
   }
   expect(critical).toHaveLength(0)
 })
+
+async function mockAi(page: Page, delayMs = 600) {
+  const calls: unknown[] = []
+  await page.route('**/functions/v1/ai-chat', async route => {
+    const cors = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
+    if (route.request().method() === 'OPTIONS') return route.fulfill({status:204,headers:cors})
+    calls.push(route.request().postDataJSON())
+    await new Promise(r => setTimeout(r, delayMs))
+    return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify({reply:'Tienes 1 mantenimiento pendiente.',toolsUsed:[]})})
+  })
+  return calls
+}
+
+test('dashboard AI bar uses the same chat: Enter, Send, icon and title all open it', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900})
+  await fixture(page)
+  const calls = await mockAi(page)
+  await page.goto('/')
+  const input = page.getByLabel('Pregunta para INNOVA AI')
+  await expect(input).toBeVisible()
+  // desktop: redundant floating launcher is hidden while the integrated bar is visible
+  await expect(page.getByRole('button', {name: 'Abrir asistente INNOVA IA'})).toBeHidden()
+
+  await input.click()
+  await input.fill('¿Qué mantenimientos tengo pendientes?')
+  await input.press('Enter')
+  const dialog = page.getByRole('dialog', {name: 'Asistente INNOVA IA'})
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText('¿Qué mantenimientos tengo pendientes?')).toBeVisible()
+  await expect(dialog.locator('.innova-dot').first()).toBeVisible()          // loading
+  await expect(dialog.getByText('Tienes 1 mantenimiento pendiente.')).toBeVisible()
+  await expect(dialog.locator('.innova-dot')).toHaveCount(0)                 // loading gone
+  expect(calls).toHaveLength(1)
+
+  // close and reopen: same conversation persists
+  await dialog.getByRole('button', {name: 'Cerrar', exact: true}).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', {name: 'Abrir chat de INNOVA AI'}).click()
+  await expect(dialog.getByText('Tienes 1 mantenimiento pendiente.')).toBeVisible()
+  await dialog.getByRole('button', {name: 'Cerrar', exact: true}).click()
+
+  // Send button path, continues the same conversation
+  await input.fill('¿Y clientes activos?')
+  await page.getByRole('button', {name: 'Enviar mensaje a INNOVA AI'}).click()
+  await expect(dialog.getByText('¿Y clientes activos?')).toBeVisible()
+  await expect(dialog.getByText('Tienes 1 mantenimiento pendiente.')).toHaveCount(2)
+  expect(calls).toHaveLength(2)
+  expect((calls[1] as {history:unknown[]}).history.length).toBeGreaterThan(0)
+
+  // icon / title open the same chat
+  await dialog.getByRole('button', {name: 'Cerrar', exact: true}).click()
+  await page.getByText('Asistente inteligente HVAC').click()
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText('¿Y clientes activos?')).toBeVisible()
+})
+
+test('mobile keeps the floating AI launcher', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await fixture(page)
+  await mockAi(page)
+  await page.goto('/')
+  const fab = page.getByRole('button', {name: 'Abrir asistente INNOVA IA'})
+  await expect(fab).toBeVisible()
+  await fab.click()
+  await expect(page.getByRole('dialog', {name: 'Asistente INNOVA IA'})).toBeVisible()
+})

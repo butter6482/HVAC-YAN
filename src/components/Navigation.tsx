@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Users, FileText, Settings, CalendarDays, Bell, ChevronDown, Snowflake } from 'lucide-react'
+import { LayoutDashboard, Users, FileText, Settings, CalendarDays, Bell, ChevronDown } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 
 const NAV_ITEMS = [
@@ -64,76 +64,63 @@ export function Sidebar() {
   const initials = user?.email?.slice(0, 2).toUpperCase() ?? 'YN'
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-[#29435D]/50 bg-[#080F19]/95 backdrop-blur-xl md:flex lg:w-72">
-      {/* Logo area */}
-      <div className="px-5 pb-4 pt-6">
-        <NavLink to="/" className="flex items-center gap-3 rounded-2xl">
-          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#009DFF] to-[#003B70] shadow-[0_6px_20px_-4px_rgb(0_157_255_/_0.5)]">
-            <img src="/innova-logo.png" alt="INNOVA" className="h-8 w-8 object-contain" />
-          </div>
-          <div>
-            <p className="text-base font-extrabold leading-none tracking-tight text-white">
-              INNOVA <span className="text-[#009DFF]">AIR</span>
-            </p>
-            <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.25em] text-[#94A3B8]">CONDITION</p>
-          </div>
+    <aside className="sticky top-0 z-10 hidden h-screen w-64 shrink-0 p-3 md:block lg:w-72">
+      <div className="relative flex h-full flex-col overflow-hidden rounded-3xl border border-[#009DFF]/40 bg-gradient-to-b from-[#0B1C32]/90 via-[#08121F]/92 to-[#0A1424]/92 shadow-[0_0_44px_-14px_rgb(0_157_255_/_0.6),inset_0_1px_0_rgb(255_255_255_/_0.07)] backdrop-blur-xl">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-16 h-64 w-64 rounded-full bg-[#009DFF]/35 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-10 -left-24 h-80 w-64 rounded-full bg-[#FF8A00]/40 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 top-1/3 h-56 w-40 rounded-full bg-[#009DFF]/10 blur-3xl" />
+
+        <NavLink to="/" aria-label="INNOVA AIR CONDITION — Inicio" className="relative block shrink-0 px-2 pb-1 pt-3">
+          <img src="/brand/innova-wordmark.jpg" alt="INNOVA AIR CONDITION" width={560} height={295}
+            className="sidebar-mask-fade h-auto w-full select-none object-contain mix-blend-screen" draggable={false} />
         </NavLink>
-      </div>
 
-      {/* Nav label */}
-      <p className="mb-2 mt-2 px-6 text-[9px] font-bold uppercase tracking-[0.25em] text-[#94A3B8]/70">Menú principal</p>
+        <nav aria-label="Navegación principal" className="relative mt-2 flex flex-col gap-1.5 px-3">
+          {NAV_ITEMS.map(({ to, label, Icon }) => {
+            const isActive = to === '/' ? pathname === '/' : pathname.startsWith(to)
+            return (
+              <NavLink key={to} to={to} end={to === '/'}
+                className={`group flex items-center gap-3 rounded-2xl px-4 py-3 text-[15px] font-semibold transition-all duration-200 ${
+                  isActive
+                    ? 'bg-gradient-to-r from-[#0A84FF] to-[#0A5FD0] text-white shadow-[0_0_26px_-4px_rgb(0_157_255_/_0.75),inset_0_1px_0_rgb(255_255_255_/_0.3)] ring-1 ring-[#5CC8FF]/60'
+                    : 'text-[#CBD5E1] hover:bg-[#009DFF]/10 hover:text-white hover:ring-1 hover:ring-[#009DFF]/30'
+                }`}>
+                <Icon aria-hidden="true" size={20} strokeWidth={isActive ? 2.2 : 1.8}
+                  className={isActive ? 'drop-shadow-[0_0_6px_rgb(255_255_255_/_0.6)]' : 'text-[#7DB8E8] group-hover:text-[#5CC8FF]'} />
+                {label}
+              </NavLink>
+            )
+          })}
+        </nav>
 
-      {/* Nav items */}
-      <nav aria-label="Navegación principal" className="flex flex-col gap-1 px-3">
-        {NAV_ITEMS.map(({ to, label, Icon }) => {
-          const isActive = to === '/' ? pathname === '/' : pathname.startsWith(to)
-          return (
-            <NavLink key={to} to={to} end={to === '/'}
-              className={`group flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-200 ${
-                isActive
-                  ? 'bg-gradient-to-r from-[#009DFF]/20 to-[#003B70]/30 text-[#009DFF] shadow-[0_0_0_1px_rgb(0_157_255_/_0.3),_inset_0_1px_0_rgb(0_157_255_/_0.1)] ring-1 ring-[#009DFF]/25'
-                  : 'text-[#94A3B8] hover:bg-[#142437] hover:text-white'
-              }`}>
-              <Icon aria-hidden="true" size={18} strokeWidth={isActive ? 2 : 1.7}
-                className={isActive ? 'drop-shadow-[0_0_6px_rgb(0_157_255_/_0.6)]' : ''} />
-              {label}
-              {isActive && (
-                <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#009DFF] shadow-[0_0_6px_#009DFF]" />
-              )}
-            </NavLink>
-          )
-        })}
-      </nav>
+        <div className="min-h-2 flex-1" />
 
-      {/* Spacer */}
-      <div className="flex-1" />
-
-      {/* AC unit decoration */}
-      <div className="mx-3 mb-3 overflow-hidden rounded-2xl border border-[#29435D]/50 bg-gradient-to-br from-[#142437] to-[#0A1A2F] p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#009DFF]/15">
-            <Snowflake size={16} className="text-[#009DFF]" />
-          </div>
-          <div>
-            <p className="text-xs font-bold text-white">Sistema Online</p>
-            <p className="text-[10px] text-[#94A3B8]">v2.0.0</p>
-          </div>
-          <span className="ml-auto flex h-2 w-2 rounded-full bg-green-400 shadow-[0_0_6px_#4ade80]" />
+        <div className="relative mx-3 mb-2 shrink [@media(max-height:780px)]:hidden">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-4 bottom-8 h-16 rounded-full bg-[#009DFF]/35 blur-2xl" />
+          <img src="/brand/ac-unit.jpg" alt="" aria-hidden="true" width={420} height={416} loading="lazy"
+            className="sidebar-mask-fade relative mx-auto h-auto w-[82%] select-none object-contain mix-blend-screen" draggable={false} />
+          <p className="relative mt-1 text-center text-sm font-bold leading-tight text-white">Gestión Profesional</p>
+          <p className="relative text-center text-xs text-[#94A3B8]">de Mantenimientos HVAC</p>
         </div>
-        <p className="text-[10px] leading-relaxed text-[#94A3B8]">Gestión profesional de mantenimientos HVAC</p>
-      </div>
 
-      {/* User info */}
-      <div className="border-t border-[#29435D]/40 p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#003B70] to-[#005A9E] text-sm font-bold text-white">
-            {initials}
+        <div className="relative mx-3 mb-2 flex items-center justify-between rounded-xl border border-[#29435D]/70 bg-[#0A1A2F]/80 px-3 py-2.5">
+          <span className="flex items-center gap-2 text-xs font-semibold text-white">
+            <span className="h-2 w-2 rounded-full bg-green-400 shadow-[0_0_8px_#4ade80]" />Sistema Online
+          </span>
+          <span className="text-[10px] text-[#94A3B8]">v2.0.0</span>
+        </div>
+
+        <div className="relative border-t border-[#29435D]/50 p-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#003B70] to-[#005A9E] text-sm font-bold text-white">
+              {initials}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-white">{user?.email ?? 'Admin'}</p>
+              <p className="text-[10px] text-[#94A3B8]">Administrador</p>
+            </div>
+            <ChevronDown size={14} className="text-[#94A3B8]" />
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-white">{user?.email ?? 'Admin'}</p>
-            <p className="text-[10px] text-[#94A3B8]">Administrador</p>
-          </div>
-          <ChevronDown size={14} className="text-[#94A3B8]" />
         </div>
       </div>
     </aside>
