@@ -30,21 +30,21 @@
 
   :root.dark {
     color-scheme: dark;
-    --surface: 17 28 47;
-    --gray-50: 11 17 32;
-    --gray-100: 24 38 59;
-    --gray-200: 35 52 76;
-    --gray-300: 59 78 104;
-    --gray-400: 145 162 186;
-    --gray-500: 154 172 196;
-    --gray-600: 178 194 215;
-    --gray-700: 204 217 234;
-    --gray-800: 224 234 248;
-    --gray-900: 241 246 255;
-    --primary-soft: 19 41 74;
-    --primary-muted: 24 49 86;
-    --primary-border: 36 70 115;
-    --card-shadow: 0 8px 28px -14px rgb(0 0 0 / 0.45);
+    --surface: 20 36 55;        /* #142437 — Glass Surface */
+    --gray-50: 8 15 25;         /* #080F19 — Blue Black */
+    --gray-100: 16 36 58;       /* #10243A — Secondary BG */
+    --gray-200: 41 67 93;       /* #29435D — Border */
+    --gray-300: 71 97 128;
+    --gray-400: 148 163 184;    /* #94A3B8 — Metallic Gray */
+    --gray-500: 165 180 199;
+    --gray-600: 185 200 220;
+    --gray-700: 210 225 240;
+    --gray-800: 230 240 250;
+    --gray-900: 241 245 249;    /* #F1F5F9 — Ice White */
+    --primary-soft: 0 61 112 ;  /* #003B70 alpha */
+    --primary-muted: 0 50 95;
+    --primary-border: 0 80 140;
+    --card-shadow: 0 8px 32px -12px rgb(0 0 0 / 0.6), 0 2px 8px -4px rgb(0 0 0 / 0.4);
   }
 
   html {
@@ -180,10 +180,10 @@
     --glass-shadow: 0 20px 50px -30px rgb(31 74 122 / .32), inset 0 1px 0 rgb(255 255 255 / .85);
   }
   :root.dark {
-    --glass-edge: 115 159 209;
-    --glass-tint: 20 36 59;
-    --glass-alpha: .66;
-    --glass-shadow: 0 22px 55px -28px rgb(0 0 0 / .65), inset 0 1px 0 rgb(167 203 250 / .08);
+    --glass-edge: 41 67 93;     /* #29435D — Border */
+    --glass-tint: 20 36 55;     /* #142437 — Glass Surface */
+    --glass-alpha: .92;
+    --glass-shadow: 0 20px 50px -20px rgb(0 0 0 / .7), inset 0 1px 0 rgb(0 157 255 / .12);
   }
   button, select, input:not([type='radio']):not([type='checkbox']) { min-height: 44px; }
   button:disabled, input:disabled { cursor: not-allowed; opacity: .55; }
@@ -200,8 +200,10 @@
   }
   .dark .app-shell, .dark .login-shell {
     background:
-      radial-gradient(ellipse at 8% 8%, rgb(0 157 255 / .15), transparent 45%),
-      radial-gradient(ellipse at 100% 50%, rgb(255 170 0 / .06), transparent 45%), #080F19;
+      radial-gradient(ellipse at 10% 10%, rgb(0 157 255 / .18), transparent 40%),
+      radial-gradient(ellipse at 90% 20%, rgb(255 170 0 / .07), transparent 40%),
+      radial-gradient(ellipse at 50% 90%, rgb(0 59 112 / .15), transparent 50%),
+      #080F19;
     background-attachment: fixed;
   }
   .app-shell { padding: 16px; gap: 16px; }
@@ -296,6 +298,21 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 /* iOS: disable callouts on long press for buttons/links */
 button, a, .innova-fab { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* ── INNOVA form inputs ─────────────────────────────────────────────── */
+.innova-input {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(41 67 93 / 0.6);
+  background: #0A1A2F;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  color: #F1F5F9;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.innova-input:focus { border-color: rgb(0 157 255 / 0.5); }
+.innova-input::placeholder { color: rgb(148 163 184 / 0.5); }
 
 /* ── INNOVA AI Chat ─────────────────────────────────────────────────── */
 @layer components {

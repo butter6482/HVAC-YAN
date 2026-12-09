@@ -25,7 +25,10 @@ function systemTheme(): ResolvedTheme {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
-    try { return readTheme(localStorage.getItem('hvac-theme')) } catch { return 'system' }
+    try {
+      const stored = localStorage.getItem('hvac-theme')
+      return stored ? readTheme(stored) : 'dark'
+    } catch { return 'dark' }
   })
   const [preferredTheme, setPreferredTheme] = useState<ResolvedTheme>(systemTheme)
   const resolvedTheme = theme === 'system' ? preferredTheme : theme
