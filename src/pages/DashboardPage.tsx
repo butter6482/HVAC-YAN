@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Users, Wrench, ChevronLeft, ChevronRight, CalendarPlus,
   Bell, TrendingUp, Calendar as CalIcon, Clock, Sparkles,
 } from 'lucide-react'
-import { useDashboardStats, useMaintenanceActions, useMaintenanceByMonth } from '@/hooks/useMaintenanceRecords'
+import { useDashboardStats, useMaintenanceActions } from '@/hooks/useMaintenanceRecords'
 import { useClients } from '@/hooks/useClients'
 import { StatusModal } from '@/components/StatusModal'
 import ScheduleModal from '@/components/ScheduleModal'
@@ -14,7 +15,6 @@ import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { monthName } from '@/utils/format'
 
 const DAY_LABELS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
-
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -34,8 +34,9 @@ export function DashboardPage() {
   const [modal, setModal]   = useState<{ record: MaintenanceWithClient; target: MaintenanceStatus } | null>(null)
   const [scheduleTarget, setScheduleTarget] = useState<MaintenanceWithClient | null>(null)
 
-  const { stats, loading, refresh } = useDashboardStats(year, month)
-  const { records }   = useMaintenanceByMonth(year, month)
+  const { stats, records, loading, error, refresh } = useDashboardStats(year, month)
+  const navigate = useNavigate()
+  const userPicked = useRef(false)
   const { clients }   = useClients()
   const actions       = useMaintenanceActions()
   const { user }      = useAuth()
@@ -58,6 +59,11 @@ export function DashboardPage() {
       return new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime()
     })
 
+  const upcoming = dayRecords.length ? [] : records
+    .filter(r => r.status === 'pending' || r.status === 'scheduled')
+    .sort((a, b) => a.due_date.localeCompare(b.due_date))
+    .slice(0, 5)
+
   const todayRecords = records.filter(r => r.due_date === todayStr)
   const totalRevenue = records.filter(r => r.status === 'completed' && r.price != null)
     .reduce((s, r) => s + (r.price ?? 0), 0)
@@ -71,18 +77,33 @@ export function DashboardPage() {
 
   async function handleScheduleConfirm(scheduledAt: string, durationHours: number, price: number | null) {
     if (!scheduleTarget) return
-    await actions.scheduleRecord(scheduleTarget.id, scheduledAt, price, durationHours)
+    const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, price, durationHours)
+    if (error) throw new Error('No se pudo guardar la cita. Inténtalo de nuevo.')
     setScheduleTarget(null)
     refresh()
   }
 
   async function handleModalConfirm(extra?: { reason?: string }) {
     if (!modal) return
-    if (modal.target === 'cancelled') await actions.cancelRecord(modal.record.id, extra?.reason)
-    else await actions.updateStatus(modal.record.id, modal.target)
+    const result = modal.target === 'cancelled'
+      ? await actions.cancelRecord(modal.record.id, extra?.reason)
+      : await actions.updateStatus(modal.record.id, modal.target)
+    if (result.error) throw new Error('No se guardó el cambio. Inténtalo de nuevo.')
     setModal(null)
     refresh()
   }
+
+  useEffect(() => { userPicked.current = false }, [year, month])
+
+  useEffect(() => {
+    if (userPicked.current || records.length === 0) return
+    if (records.some(r => r.due_date === selectedDate)) return
+    const prefix = `${year}-${String(month).padStart(2,'0')}`
+    const filtered = records.filter(r => r.due_date.startsWith(prefix))
+    if (filtered.length === 0) return
+    const days = filtered.map(r => Number(r.due_date.slice(8,10)))
+    setSelectedDay(days.reduce((best, d) => Math.abs(d - selectedDay) < Math.abs(best - selectedDay) ? d : best))
+  }, [records, year, month])
 
   if (loading) return <LoadingSpinner />
 
@@ -118,6 +139,8 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {error && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
 
       {/* ── KPI Row ─────────────────────────────── */}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -159,14 +182,16 @@ export function DashboardPage() {
         <div className="rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm lg:p-5">
           <div className="mb-4 flex items-center justify-between">
             <button onClick={() => { if (month === 1) { setYear(y => y-1); setMonth(12) } else setMonth(m => m-1) }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white">
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white"
+              aria-label="Mes anterior">
               <ChevronLeft size={18} />
             </button>
             <h2 className="text-base font-extrabold capitalize tracking-tight text-white">
               {monthName(month)} <span className="text-[#009DFF]">{year}</span>
             </h2>
             <button onClick={() => { if (month === 12) { setYear(y => y+1); setMonth(1) } else setMonth(m => m+1) }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white">
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white"
+              aria-label="Mes siguiente">
               <ChevronRight size={18} />
             </button>
           </div>
@@ -187,7 +212,7 @@ export function DashboardPage() {
               const isSelected = day === selectedDay
               const dots = dotColors(day)
               return (
-                <button key={i} onClick={() => setSelectedDay(day)}
+                <button key={i} onClick={() => { userPicked.current = true; setSelectedDay(day) }}
                   aria-label={`${day} de ${monthName(month)}`}
                   aria-pressed={isSelected}
                   className="group flex flex-col items-center gap-0.5 rounded-xl py-1 transition-colors hover:bg-[#009DFF]/8">
@@ -242,24 +267,27 @@ export function DashboardPage() {
 
           {/* Records */}
           <div className="flex-1 space-y-2 overflow-y-auto">
-            {dayRecords.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#29435D]/40 bg-[#142437]/60 py-12 text-[#94A3B8]">
+            {dayRecords.length === 0 && (
+              <div className={`flex flex-col items-center justify-center rounded-2xl border border-[#29435D]/40 bg-[#142437]/60 text-[#94A3B8] ${upcoming.length ? 'py-5' : 'py-12'}`}>
                 <Clock className="mb-3 h-10 w-10 opacity-30" />
                 <p className="text-sm">No hay visitas este día</p>
               </div>
-            ) : (
-              dayRecords.map(r => (
-                <MaintenanceCard key={r.id} record={r}
-                  onStatusChange={(_id, status, rec) => {
-                    if (status === 'scheduled') setScheduleTarget(rec)
-                    else setModal({ record: rec, target: status })
-                  }} />
-              ))
             )}
+            {dayRecords.length === 0 && upcoming.length > 0 && (
+              <p className="pt-1 text-xs font-bold uppercase tracking-widest text-[#009DFF]">Próximas visitas</p>
+            )}
+            {(dayRecords.length ? dayRecords : upcoming).map(r => (
+              <MaintenanceCard key={r.id} record={r}
+                onStatusChange={(_id, status, rec) => {
+                  if (status === 'scheduled') setScheduleTarget(rec)
+                  else setModal({ record: rec, target: status })
+                }} />
+            ))}
           </div>
 
           {/* CTA */}
           <button
+            onClick={() => navigate('/clientes')}
             className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold text-white transition-all hover:scale-[1.02] active:scale-[0.98]"
             style={{
               background: 'linear-gradient(135deg, #FFAA00 0%, #FF8C00 100%)',
@@ -327,4 +355,3 @@ function KpiCard({ label, value, icon, accent, sub, valueClass }: {
     </div>
   )
 }
-

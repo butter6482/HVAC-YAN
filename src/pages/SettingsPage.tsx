@@ -73,6 +73,11 @@ export function SettingsPage() {
     } catch { setError('El navegador bloqueó el almacenamiento necesario para conectar Google.') }
   }
 
+  function goTo(key: Section) {
+    setActiveSection(key)
+    document.getElementById(key)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   if (loading) return <LoadingSpinner />
   if (!settings) return (
     <div className="p-6 text-white">
@@ -101,12 +106,12 @@ export function SettingsPage() {
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
       {message && <p role="status" className="mb-4 rounded-xl border border-[#009DFF]/30 bg-[#009DFF]/10 p-3 text-sm text-[#009DFF]">{message}</p>}
 
-      <div className="flex gap-4">
+      <div className="flex flex-col lg:flex-row lg:gap-4">
 
         {/* ── Inner nav ────────────────────── */}
         <div className="hidden w-48 shrink-0 flex-col gap-1 lg:flex">
           {SECTIONS.map(({ key, label, Icon }) => (
-            <button key={key} onClick={() => setActiveSection(key)}
+            <button key={key} onClick={() => goTo(key)}
               className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-left transition-all ${
                 activeSection === key
                   ? 'bg-gradient-to-r from-[#009DFF]/20 to-[#003B70]/30 text-[#009DFF] ring-1 ring-[#009DFF]/25'
@@ -120,9 +125,9 @@ export function SettingsPage() {
         </div>
 
         {/* ── Mobile section tabs ──────────── */}
-        <div className="mb-4 flex gap-1.5 overflow-x-auto lg:hidden">
+        <div className="mb-4 flex min-w-0 max-w-full gap-1.5 overflow-x-auto lg:hidden">
           {SECTIONS.map(({ key, label }) => (
-            <button key={key} onClick={() => setActiveSection(key)}
+            <button key={key} onClick={() => goTo(key)}
               className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
                 activeSection === key
                   ? 'bg-[#009DFF]/20 text-[#009DFF]'
@@ -140,20 +145,20 @@ export function SettingsPage() {
           <div className="grid gap-4 md:grid-cols-2">
 
             {/* Perfil */}
-            {activeSection === 'perfil' && (
+            {(
               <>
-                <GlassCard title="Perfil de usuario" icon={<User size={16} />} className="col-span-full md:col-span-1">
+                <GlassCard id="perfil" title="Perfil de usuario" icon={<User size={16} />} className="col-span-full md:col-span-1">
                   <div className="mb-4 flex items-center gap-3">
                     <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#003B70] to-[#005A9E] text-lg font-extrabold text-white">
                       {initials}
                     </div>
-                    <div>
-                      <p className="font-bold text-white">{user?.email}</p>
+                    <div className="min-w-0">
+                      <p className="break-all font-bold text-white">{user?.email}</p>
                       <p className="text-xs text-[#94A3B8]">Administrador</p>
                     </div>
                   </div>
                   <FieldLabel>Correo electrónico</FieldLabel>
-                  <p className="rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] px-3 py-2.5 text-sm text-[#94A3B8]">{user?.email}</p>
+                  <p className="rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] px-3 py-2.5 text-sm break-all text-[#94A3B8]">{user?.email}</p>
                 </GlassCard>
 
                 <GlassCard title="Tu cuenta" icon={<LogOut size={16} />} className="col-span-full md:col-span-1">
@@ -168,8 +173,8 @@ export function SettingsPage() {
             )}
 
             {/* Negocio */}
-            {activeSection === 'negocio' && (
-              <GlassCard title="Información del negocio" icon={<Building2 size={16} />} className="col-span-full">
+            {(
+              <GlassCard id="negocio" title="Información del negocio" icon={<Building2 size={16} />} className="col-span-full">
                 <form onSubmit={e => { e.preventDefault(); void run(async () => {
                   const result = await updateSettings(form)
                   if (result.error) throw new Error('No se guardaron los cambios.')
@@ -184,18 +189,18 @@ export function SettingsPage() {
                       <p className="text-xs text-[#94A3B8]">Logo del negocio</p>
                     </div>
                   </div>
-                  <div>
+                  <label className="block">
                     <FieldLabel>Nombre del negocio</FieldLabel>
                     <input required maxLength={200} className="innova-input"
                       value={String(value('business_name') ?? '')}
                       onChange={e => setForm(p => ({...p, business_name: e.target.value}))} />
-                  </div>
-                  <div>
+                  </label>
+                  <label className="block">
                     <FieldLabel>Correo para reportes</FieldLabel>
                     <input type="email" className="innova-input" placeholder="tu@correo.com"
                       value={String(value('report_email') ?? '')}
                       onChange={e => setForm(p => ({...p, report_email: e.target.value || null}))} />
-                  </div>
+                  </label>
                   <label className="flex items-center gap-3 text-sm text-[#94A3B8]">
                     <input type="checkbox"
                       checked={Boolean(value('monthly_report_enabled'))}
@@ -211,8 +216,8 @@ export function SettingsPage() {
             )}
 
             {/* Notificaciones */}
-            {activeSection === 'notificaciones' && (
-              <GlassCard title="Push Notifications" icon={<Bell size={16} />} className="col-span-full">
+            {(
+              <GlassCard id="notificaciones" title="Push Notifications" icon={<Bell size={16} />} className="col-span-full">
                 <p className="mb-4 text-sm text-[#94A3B8]">Recibe un aviso en tu teléfono 7 días antes de cada mantenimiento, aunque la app esté cerrada.</p>
                 {push.status === 'unsupported' && (
                   <p className="text-xs text-[#94A3B8]">Tu navegador no soporta notificaciones push. Instala la app como PWA para activarlas.</p>
@@ -253,8 +258,8 @@ export function SettingsPage() {
             )}
 
             {/* Calendario */}
-            {activeSection === 'calendario' && (
-              <GlassCard title="Google Calendar" icon={<Calendar size={16} />} className="col-span-full">
+            {(
+              <GlassCard id="calendario" title="Google Calendar" icon={<Calendar size={16} />} className="col-span-full">
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <p className="text-sm text-[#94A3B8]">Sincroniza tus mantenimientos con Google Calendar.</p>
                   <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
@@ -281,6 +286,14 @@ export function SettingsPage() {
                   ))}
                 </div>
 
+                {jobs.filter(j => j.state !== 'synced').map(job => (
+                  <div key={job.id} className="mb-2 rounded-xl border border-[#29435D]/40 bg-[#0A1A2F] p-3 text-xs text-[#94A3B8]">
+                    <p className="font-medium text-white">{job.operation === 'delete' ? 'Borrado de cita' : 'Actualización de cita'} · {job.state === 'needs_attention' ? 'Necesita atención' : 'Pendiente de enviar'}</p>
+                    {job.last_error && <p className="mt-1 break-words">{job.last_error}</p>}
+                    <p className="mt-1">Intentos: {job.attempts}{job.state === 'pending' && job.next_attempt_at ? ` · Próximo intento: ${new Date(job.next_attempt_at).toLocaleString('es-PR', { timeZone: 'America/Puerto_Rico' })}` : ''}</p>
+                  </div>
+                ))}
+
                 {settings.selected_calendar_id && (
                   <p className="mb-3 break-all rounded-xl border border-[#29435D]/40 bg-[#0A1A2F] px-3 py-2 text-xs text-[#94A3B8]">
                     Calendario: {settings.selected_calendar_id}
@@ -292,6 +305,14 @@ export function SettingsPage() {
                     className="flex items-center gap-2 rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] px-4 py-2.5 text-sm font-semibold text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white disabled:opacity-50">
                     <RefreshCw size={14} /> Verificar / elegir calendario
                   </button>
+                  <button disabled={busy} onClick={() => void run(async () => {
+                    const result = await processCalendarOutbox(true)
+                    await refreshJobs()
+                    return `Envío revisado: ${result.synced} sincronizadas, ${result.pending} pendientes y ${result.needs_attention} necesitan atención.`
+                  })}
+                    className="flex items-center gap-2 rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] px-4 py-2.5 text-sm font-semibold text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white disabled:opacity-50">
+                    <RefreshCw size={14} /> Reintentar envíos a Google
+                  </button>
                   <button disabled={busy} onClick={connect}
                     className="flex items-center gap-2 rounded-xl border border-[#29435D]/60 bg-[#0A1A2F] px-4 py-2.5 text-sm font-semibold text-[#94A3B8] transition hover:border-[#009DFF]/40 hover:text-white disabled:opacity-50">
                     <ExternalLink size={14} /> Reconectar
@@ -299,7 +320,7 @@ export function SettingsPage() {
                 </div>
 
                 {calendars && (
-                  <div className="mt-3">
+                  <label className="mt-3 block">
                     <FieldLabel>Calendario para nuevas citas</FieldLabel>
                     <select className="innova-input" value={settings.selected_calendar_id ?? ''} disabled={busy}
                       onChange={e => {
@@ -315,17 +336,11 @@ export function SettingsPage() {
                       <option value="" disabled>Selecciona un calendario</option>
                       {calendars.map(c => <option key={c.id} value={c.id}>{c.summary}{c.primary ? ' (principal)' : ''}</option>)}
                     </select>
-                  </div>
+                  </label>
                 )}
 
                 {settings.selected_calendar_id && (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button disabled={busy} className="text-sm text-[#009DFF] underline"
-                      onClick={() => void run(async () => {
-                        const result = await processCalendarOutbox(true)
-                        await refreshJobs()
-                        return `${result.synced} sincronizadas, ${result.pending} pendientes, ${result.needs_attention} con atención.`
-                      })}>Reintentar envíos</button>
                     <button disabled={busy} className="text-sm text-[#009DFF] underline"
                       onClick={() => void run(async () => {
                         const result = await syncCalendar()
@@ -343,8 +358,8 @@ export function SettingsPage() {
             )}
 
             {/* AI Assistant */}
-            {activeSection === 'ai' && (
-              <GlassCard title="AI Assistant" icon={<Sparkles size={16} />} className="col-span-full">
+            {(
+              <GlassCard id="ai" title="AI Assistant" icon={<Sparkles size={16} />} className="col-span-full">
                 <div className="mb-4 flex items-center gap-3">
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#009DFF] to-[#003B70] shadow-[0_6px_18px_-6px_rgb(0_157_255_/_0.5)]">
                     <Sparkles size={20} className="text-white" />
@@ -369,8 +384,8 @@ export function SettingsPage() {
             )}
 
             {/* Apariencia */}
-            {activeSection === 'apariencia' && (
-              <GlassCard title="Apariencia" icon={<Palette size={16} />} className="col-span-full md:col-span-1">
+            {(
+              <GlassCard id="apariencia" title="Apariencia" icon={<Palette size={16} />} className="col-span-full md:col-span-1">
                 <AppearanceSection />
               </GlassCard>
             )}
@@ -417,11 +432,11 @@ function AppearanceSection() {
   )
 }
 
-function GlassCard({ title, icon, children, className = '' }: {
-  title: string; icon: React.ReactNode; children: React.ReactNode; className?: string
+function GlassCard({ id, title, icon, children, className = '' }: {
+  id?: string; title: string; icon: React.ReactNode; children: React.ReactNode; className?: string
 }) {
   return (
-    <div className={`rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm lg:p-5 ${className}`}>
+    <div id={id} className={`scroll-mt-4 rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm lg:p-5 ${className}`}>
       <h2 className="mb-4 flex items-center gap-2 text-sm font-extrabold text-white">
         <span className="text-[#009DFF]">{icon}</span>{title}
       </h2>
@@ -431,7 +446,7 @@ function GlassCard({ title, icon, children, className = '' }: {
 }
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
-  return <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#94A3B8]/70">{children}</p>
+  return <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#94A3B8]/70">{children}</span>
 }
 
 function AiInfoRow({ label, value }: { label: string; value: string }) {
