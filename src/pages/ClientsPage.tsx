@@ -42,7 +42,7 @@ export function ClientsPage() {
 
   async function handleCreate(data: ClientFormData) {
     const result = await createClient(data)
-    setNotice(result.warning ?? null)
+    setNotice(result.error ? null : 'Cliente guardado. Su cita se enviar? a Google en segundo plano.')
     if (!result.error) setShowForm(false)
     return result
   }
@@ -66,7 +66,7 @@ export function ClientsPage() {
     try {
       const result=await removeClient(confirmDeactivate.id,removalMode)
       if (result.error) setRemovalError(result.error)
-      else { setNotice(result.warning ?? null); setConfirmDeactivate(null) }
+      else { setNotice('Cliente eliminado de la lista. Los cambios de calendario se enviar?n en segundo plano.'); setConfirmDeactivate(null) }
     } catch { setRemovalError('No se pudo completar el borrado. Revisa la conexión e inténtalo de nuevo.') }
     finally { setRemoving(false) }
   }

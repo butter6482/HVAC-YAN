@@ -5,11 +5,13 @@ import { DashboardPage } from '@/pages/DashboardPage'
 import { ClientsPage } from '@/pages/ClientsPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { AgendaPage } from '@/pages/AgendaPage'
 import { GoogleCallbackPage } from '@/pages/GoogleCallbackPage'
 import { AppHeader, BottomNav, Sidebar } from '@/components/Navigation'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { isSupabaseConfigured } from '@/lib/supabase'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
+import { AiChat } from '@/components/AiChat'
 
 function ProtectedLayout() {
   return (
@@ -19,6 +21,7 @@ function ProtectedLayout() {
         <AppHeader />
         <Routes>
           <Route path="/"                        element={<DashboardPage />} />
+          <Route path="/agenda"                  element={<AgendaPage />} />
           <Route path="/clientes"                element={<ClientsPage />} />
           <Route path="/reportes"                element={<ReportsPage />} />
           <Route path="/config"                  element={<SettingsPage />} />
@@ -28,6 +31,7 @@ function ProtectedLayout() {
         </Routes>
       </main>
       <BottomNav />
+      <AiChat />
     </div>
   )
 }

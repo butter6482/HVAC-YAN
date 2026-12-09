@@ -1,4 +1,4 @@
-const CACHE = 'hvac-v3'
+const CACHE = 'hvac-v4'
 const OFFLINE_URL = '/offline.html'
 
 const STATIC_ASSETS = [
@@ -19,6 +19,29 @@ self.addEventListener('activate', event => {
     )
   )
   self.clients.claim()
+})
+
+self.addEventListener('push', event => {
+  const data = event.data?.json() ?? {}
+  event.waitUntil(
+    self.registration.showNotification(data.title ?? '🔧 HVAC Recordatorio', {
+      body: data.body ?? '',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: data.tag ?? 'hvac-reminder',
+      data: { url: data.url ?? '/' },
+    })
+  )
+})
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      const existing = list.find(c => c.url.includes(self.location.origin))
+      return existing ? existing.focus() : clients.openWindow(event.notification.data?.url ?? '/')
+    })
+  )
 })
 
 self.addEventListener('fetch', event => {

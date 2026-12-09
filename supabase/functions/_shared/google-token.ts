@@ -36,9 +36,10 @@ export async function requestGoogleTokens(params: URLSearchParams): Promise<Goog
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: params,
+    signal: AbortSignal.timeout(15_000),
   })
   // Do not return or log upstream bodies: they can contain credentials.
-  if (!res.ok) throw new GoogleAuthError(res.status >= 500 ? 502 : 400, 'Google rechazó la solicitud de tokens; vuelve a conectar la cuenta')
+  if (!res.ok) throw new GoogleAuthError(res.status >= 500 ? 502 : [408,429].includes(res.status) ? res.status : 400, 'Google rechazó la solicitud de tokens; vuelve a conectar la cuenta')
   return parseGoogleTokens(await res.json())
 }
 
