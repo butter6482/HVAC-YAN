@@ -12,7 +12,7 @@ export function StatusBadge({ status, overdue = false, size = 'md' }: Props) {
 
   if (overdue && (status === 'pending' || status === 'scheduled')) {
     return (
-      <span data-status="overdue" className={`status-badge inline-flex items-center gap-1.5 rounded-full border font-semibold ${sizeClass} bg-red-100 text-red-800 border-red-300`}>
+      <span data-status="overdue" className={`status-badge inline-flex items-center gap-1.5 rounded-full border font-semibold ${sizeClass} bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 border-red-300 dark:border-red-700/50`}>
         <span aria-hidden="true" className="status-dot w-1.5 h-1.5 rounded-full bg-red-500 inline-block" />
         Vencido
       </span>
