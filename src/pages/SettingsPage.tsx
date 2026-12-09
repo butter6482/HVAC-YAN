@@ -4,7 +4,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useAuth } from '@/hooks/useAuth'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { ThemeToggle } from '@/components/ThemeToggle'
-import { listCalendars, revokeGoogleAccess, syncCalendar } from '@/services/calendarService'
+import { listCalendars, revokeGoogleAccess, syncCalendar, syncPendingMaintenances } from '@/services/calendarService'
 import type { GoogleCalendar, SettingsUpdate } from '@/types'
 
 export function SettingsPage() {
@@ -27,6 +27,10 @@ export function SettingsPage() {
     await run(async () => {
       const items = await listCalendars()
       setCalendars(items); setVerified(true)
+      if (settings?.selected_calendar_id && items.some(item => item.id === settings.selected_calendar_id)) {
+        const count = await syncPendingMaintenances(settings.selected_calendar_id)
+        return `Conexión verificada. ${count} citas pendientes sincronizadas en amarillo, incluidos los meses futuros. Las citas sin hora aparecen en Todo el día.`
+      }
       return items.length ? 'Conexión verificada. Elige el calendario que también ves en tu teléfono.' : 'Google no devolvió calendarios con permiso de escritura.'
     })
   }
@@ -72,7 +76,12 @@ export function SettingsPage() {
         <select className="input mt-2" value={settings.selected_calendar_id ?? ''} disabled={busy} onChange={event => {
           const id = event.target.value
           if (!id) return
-          void run(async () => { const result = await updateSettings({selected_calendar_id:id}); if (result.error) throw new Error('No se pudo guardar el calendario.'); return 'Calendario guardado. Las citas existentes conservan su calendario original.' })
+          void run(async () => {
+            const result = await updateSettings({selected_calendar_id:id})
+            if (result.error) throw new Error('No se pudo guardar el calendario.')
+            const count = await syncPendingMaintenances(id)
+            return `Calendario guardado. ${count} citas pendientes sincronizadas en amarillo. Las citas ya enlazadas conservan su calendario original; las pendientes sin hora aparecen en Todo el día.`
+          })
         }}><option value="" disabled>Selecciona un calendario</option>{calendars.map(item => <option key={item.id} value={item.id}>{item.summary}{item.primary ? ' (principal)' : ''}</option>)}</select>
       </label>}
       <p className="text-xs leading-relaxed text-gray-500">Pendiente: amarillo · Confirmado: azul · Completado: verde. En tu teléfono activa la misma cuenta y el mismo calendario. Las citas pendientes sin hora aparecen como eventos de día completo.</p>

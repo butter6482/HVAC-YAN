@@ -70,8 +70,8 @@ try {
   for (const mode of ['keep','future','past','all']) {
     const cid = crypto.randomUUID()
     const created = (await db.query('SELECT create_client_with_maintenance($1::JSONB,100,$2::UUID) AS result',[fields,cid])).rows[0].result
-    await db.query("UPDATE maintenance_records SET due_date=CURRENT_DATE+10 WHERE id=$1",[created.maintenance.id])
-    await db.query("INSERT INTO maintenance_records(client_id,due_date,status,completed_at) VALUES($1,CURRENT_DATE-10,'completed',NOW()-INTERVAL '10 days'),($1,CURRENT_DATE-1,'pending',NULL)",[cid])
+    await db.query("UPDATE maintenance_records SET due_date=(NOW() AT TIME ZONE 'America/Puerto_Rico')::DATE+10 WHERE id=$1",[created.maintenance.id])
+    await db.query("INSERT INTO maintenance_records(client_id,due_date,status,completed_at) VALUES($1,(NOW() AT TIME ZONE 'America/Puerto_Rico')::DATE-10,'completed',NOW()-INTERVAL '10 days'),($1,(NOW() AT TIME ZONE 'America/Puerto_Rico')::DATE-1,'pending',NULL)",[cid])
     await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[other])
     await rejected('SELECT remove_client($1,$2)',[cid,mode])
     await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[owner])

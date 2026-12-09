@@ -91,7 +91,11 @@ async function writeEvent(params: EventParams, bounds: object, eventId?: string)
 }
 
 export async function createCalendarEvent(params: TimedEventParams): Promise<EventResult> {
-  try { return await writeEvent(params,timedBounds(params)) } catch(error) { return {eventId:null,error:(error as Error).message} }
+  try {
+    // Finish a concurrent yellow insert before the blue write/409 repair.
+    if (params.maintenanceId) await syncing.get(`${params.calendarId}:${params.maintenanceId}`)
+    return await writeEvent(params,timedBounds(params))
+  } catch(error) { return {eventId:null,error:(error as Error).message} }
 }
 
 export async function createAllDayCalendarEvent(params: EventParams & {date:string}): Promise<EventResult> {
@@ -144,7 +148,7 @@ export async function syncCalendar(): Promise<{synced:number;missing:number}> {
 export async function syncPendingMaintenances(calendarId:string): Promise<number> {
   const {data:records,error} = await supabase.from('maintenance_records')
     .select('*,client:clients!inner(full_name,phone,address,equipment_count,is_active)')
-    .eq('status','pending').eq('client.is_active',true).is('google_event_id',null)
+    .eq('status','pending').is('google_event_id',null)
   if (error) throw new Error('No se pudieron consultar las citas pendientes.')
   let count = 0
   for (const record of (records ?? []) as MaintenanceWithClient[]) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({data:{session:{access_token:'test-session'}}}) } } }))
-import { createAllDayCalendarEvent, updateCalendarEvent, updateAllDayCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
+import { createAllDayCalendarEvent, createCalendarEvent, ensurePendingEvent, updateCalendarEvent, updateAllDayCalendarEvent, updateCalendarEventColor } from '@/services/calendarService'
 
 afterEach(() => vi.unstubAllGlobals())
 describe('wire contract de Google Calendar (mock, no producción)', () => {
@@ -65,4 +65,33 @@ describe('weekly appointment reminders', () => {
     await updateCalendarEventColor('primary','existing',colorId)
     expect(JSON.parse(fetcher.mock.calls[1][1].body).reminders).toEqual(['2','4'].includes(colorId)?{useDefault:false,overrides:[]}:weekly)
   })
+})
+
+
+it('confirmation waits for an in-flight yellow creation, so it cannot overwrite blue later',async()=>{
+  const id='11111111-2222-3333-4444-555555555555'
+  let release!:(value:Response)=>void
+  const pendingResponse=new Promise<Response>(resolve=>{release=resolve})
+  const writes:{method:string;body:any}[]=[]
+  vi.stubGlobal('fetch',vi.fn(async(url:string,options:RequestInit)=>{
+    if(url.includes('google-auth'))return Response.json({access_token:'test-google'})
+    const body=JSON.parse(options.body as string)
+    writes.push({method:String(options.method),body})
+    if(body.start?.date)return pendingResponse
+    if(options.method==='POST')return Response.json({error:{}},{status:409})
+    return Response.json({id:`hvac${id.replace(/-/g,'')}`})
+  }))
+  const record={id,due_date:'2027-06-07',google_event_id:null,client:{full_name:'Local'}} as any
+  const pending=ensurePendingEvent(record,'primary')
+  await vi.waitFor(()=>expect(writes).toHaveLength(1))
+  const confirming=createCalendarEvent({calendarId:'primary',maintenanceId:id,title:'Local',description:'',colorId:'1',startDateTime:'2027-06-07T09:00:00',endDateTime:'2027-06-07T10:00:00'})
+  try {
+    await new Promise(resolve=>setTimeout(resolve,0))
+    expect(writes).toHaveLength(1)
+  } finally {
+    release(Response.json({id:`hvac${id.replace(/-/g,'')}`}))
+    await Promise.all([pending,confirming])
+  }
+  expect(writes[writes.length-1]?.body.colorId).toBe('1')
+  expect(writes[writes.length-1]?.method).toBe('PATCH')
 })

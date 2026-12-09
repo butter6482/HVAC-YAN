@@ -61,6 +61,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
       </div>
 
       {record.scheduled_at && <p className="text-xs text-gray-600">Llegada: {new Date(record.scheduled_at).toLocaleTimeString('es-PR', {timeZone:'America/Puerto_Rico',hour:'2-digit',minute:'2-digit'})} · {record.duration_hours ?? 1} h</p>}
+      {!record.scheduled_at && record.status === 'pending' && <p className="text-xs text-yellow-700">Sin hora asignada · en Google aparece en «Todo el día» cuando está sincronizada.</p>}
       {/* Row 3: acciones */}
       <div className="flex items-center gap-2 pt-1">
         {/* Llamar */}
