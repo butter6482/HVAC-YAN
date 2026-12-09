@@ -1,26 +1,46 @@
-# OVERNIGHT TASK QUEUE
+# TASKS — INNOVA AIR CONDITION
+# Actualizado: 2026-12-09 (modo paralelo Claude + Codex)
 
-## Priority 0 — Critical
-- [ ] T01: Create overnight feature branch `feat/overnight-visual-v1`
-- [ ] T02: Test AI Assistant end-to-end (Hola → response < 30s)
+## DONE ✅
 
-## Priority 1 — High
-- [ ] T03: Visual transformation — dark glassmorphism base
-- [ ] T04: Visual iteration — compare and refine
-
-## Priority 2 — Medium
-- [ ] T05: Fix push notifications RLS INSERT policy
-- [ ] T06: Responsive testing (5 viewports)
-
-## Priority 3 — After Changes
-- [ ] T07: Push and monitor CI
-- [ ] T08: Create PR for overnight work
-
-## Priority 4 — Optimization
-- [ ] T09: Lighthouse optimization
-
-## Priority 5 — Wrap up
-- [ ] T10: Generate overnight report
+| ID     | TITLE                             | OWNER  | BRANCH                  | RESULT                           |
+|--------|-----------------------------------|--------|-------------------------|----------------------------------|
+| UI-001 | AgendaPage glassmorphism redesign | Claude | feat/claude-ui-redesign | Blue day, 3:2 layout, CTA orange |
+| UI-002 | DashboardPage visual improvement  | Claude | feat/claude-ui-redesign | Glass cards, colored borders     |
+| PUSH-001 | pushService RLS fix (client)    | Claude | feat/claude-ui-redesign | getSession() + guard p256dh      |
+| AI-001 | Fix AI infinite loading (CORS+abort) | Claude | feat/claude-ui-redesign | DEPLOYED v5 · commit 097d4b7  |
 
 ---
-*This file is for human reference. The orchestrator reads from config.json.*
+
+## IN PROGRESS 🔄
+
+| ID     | TITLE                             | OWNER  | BRANCH                  | FILES                            |
+|--------|-----------------------------------|--------|-------------------------|----------------------------------|
+| UI-003 | Navigation/Sidebar visual         | Claude | feat/claude-ui-redesign | Navigation.tsx, index.css        |
+
+---
+
+## TODO 📋
+
+| ID     | TITLE                              | OWNER  | PRIORITY | DEPS     |
+|--------|------------------------------------|--------|----------|----------|
+| AI-002 | Tool calling validation (12 tools) | Codex  | HIGH     | AI-001   |
+| AI-003 | OpenRouter fallback validation     | Codex  | MED      | AI-001   |
+| PUSH-002 | Push trigger migration (DB)     | Codex  | MED      | -        |
+| GCAL-001 | Google Calendar e2e validation  | Codex  | MED      | -        |
+| UI-004 | ClientsPage glassmorphism         | Claude | MED      | -        |
+| UI-005 | Responsive testing 375-1920px     | Claude | MED      | UI-003   |
+| UI-006 | AiChat UI improvements            | Claude | LOW      | AI-001   |
+| TEST-001 | E2E Playwright full pass        | Codex  | HIGH     | AI-001   |
+| TEST-002 | Lighthouse ≥90 perf ≥95 a11y   | Codex  | MED      | UI-005   |
+| CI-001 | Push feat/claude-ui-redesign PR   | Claude | HIGH     | UI-003   |
+| CI-002 | Push feat/codex-ai-backend PR     | Codex  | HIGH     | AI-001   |
+| INT-001 | Merge both into integration branch | BOTH  | HIGH     | CI-001, CI-002 |
+
+---
+
+## BLOCKED ⛔
+
+| ID      | TITLE                              | REASON                                     |
+|---------|------------------------------------|--------------------------------------------|
+| PUSH-002 | Push trigger migration (DB)       | apply_migration declined — needs user OK   |
