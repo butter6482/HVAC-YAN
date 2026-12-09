@@ -73,13 +73,13 @@ export function DashboardPage() {
     <div className="page-content max-w-6xl mx-auto p-4 sm:p-8 pb-28 sm:pb-28 md:pb-8 space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-secondary">Panel de operaciones</p><h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">Tu negocio, al día.</h1><p className="mt-2 text-sm text-gray-500">Cada cliente. Cada visita. Todo bajo control.</p></div>
-        <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-1 text-sm">
-          <button aria-label="Mes anterior" onClick={prevMonth} className="p-2.5 rounded-lg hover:bg-gray-100"><ChevronLeft size={17} /></button>
-          <span className="font-medium capitalize">
+        <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-secondary">Panel de operaciones</p><h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white">Tu negocio, al día.</h1><p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Cada cliente. Cada visita. Todo bajo control.</p></div>
+        <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-1 text-sm dark:border-white/10">
+          <button aria-label="Mes anterior" onClick={prevMonth} className="p-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-white/8 dark:text-gray-300"><ChevronLeft size={17} /></button>
+          <span className="font-medium capitalize dark:text-white">
             {monthName(month)} {year}
           </span>
-          <button aria-label="Mes siguiente" onClick={nextMonth} className="p-2.5 rounded-lg hover:bg-gray-100"><ChevronRight size={17} /></button>
+          <button aria-label="Mes siguiente" onClick={nextMonth} className="p-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-white/8 dark:text-gray-300"><ChevronRight size={17} /></button>
         </div>
       </div>
 
@@ -108,10 +108,10 @@ export function DashboardPage() {
       {/* Barra de progreso */}
       <div className="bg-white rounded-2xl border border-glass-border p-4">
         <div className="flex items-center justify-between mb-3">
-          <span className="text-sm font-semibold text-gray-700">Progreso del mes</span>
+          <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Progreso del mes</span>
           <span className="text-sm font-extrabold text-primary-600">{completionPct}%</span>
         </div>
-        <div className="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+        <div className="w-full bg-gray-100 dark:bg-white/10 rounded-full h-3 overflow-hidden">
           <div
             className="h-3 rounded-full transition-all duration-700"
             style={{
@@ -124,7 +124,7 @@ export function DashboardPage() {
             }}
           />
         </div>
-        <p className="text-xs text-gray-400 mt-2">
+        <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
           {stats.completed} de {stats.total} completados
         </p>
       </div>
@@ -139,7 +139,7 @@ export function DashboardPage() {
             className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
               filterStatus === s
                 ? 'bg-primary-700 text-white border-primary-700'
-                : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 dark:text-gray-300 dark:border-white/10'
             }`}
           >
             {s === 'all' ? 'Todos' :
@@ -153,7 +153,7 @@ export function DashboardPage() {
       {/* Lista de mantenimientos */}
       <div className="space-y-3">
         {filtered.length === 0 ? (
-          <div className="py-12 text-center text-gray-400">
+          <div className="py-12 text-center text-gray-400 dark:text-gray-500">
             <CalIcon className="w-10 h-10 mx-auto mb-3 opacity-30" />
             <p className="text-sm">No hay mantenimientos para este mes</p>
           </div>
@@ -177,8 +177,8 @@ export function DashboardPage() {
         >
           <div className="absolute right-0 top-0 h-24 w-24 rounded-full opacity-20" style={{ background: 'radial-gradient(circle, #FFAA00, transparent)', transform: 'translate(30%, -30%)' }} aria-hidden="true" />
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-secondary">Ingresos del período</p>
-          <p className="mt-2 text-4xl font-extrabold tracking-tight text-gray-900">${stats.totalRevenue.toFixed(2)}</p>
-          <p className="mt-1.5 text-xs leading-relaxed text-gray-500">Servicios completados · {monthName(month)} {year}</p>
+          <p className="mt-2 text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white">${stats.totalRevenue.toFixed(2)}</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">Servicios completados · {monthName(month)} {year}</p>
         </section>
       </div>
       </div>
@@ -216,8 +216,8 @@ function StatCard({ label, value, Icon, color, glow }: {
       >
         <Icon className="w-5 h-5" />
       </div>
-      <p className="text-3xl font-extrabold tracking-tight text-gray-900">{value}</p>
-      <p className="text-xs font-medium text-gray-500 mt-1.5">{label}</p>
+      <p className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">{value}</p>
+      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-1.5">{label}</p>
     </div>
   )
 }
@@ -228,7 +228,7 @@ function MiniStat({ label, value, color, borderColor }: {
   return (
     <div className={`bg-white rounded-xl border-l-4 ${borderColor} border border-glass-border px-3 py-2.5`}>
       <p className={`text-lg font-bold ${color}`}>{value}</p>
-      <p className="text-xs text-gray-500">{label}</p>
+      <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
     </div>
   )
 }
