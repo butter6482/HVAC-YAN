@@ -6,9 +6,9 @@
   :root {
     color-scheme: light;
     /* INNOVA AIR CONDITION brand tokens */
-    --innova-blue: 14 165 233;       /* sky-500 — electric blue */
-    --innova-navy: 8 19 33;          /* #081321 — dark navy */
-    --innova-gold: 245 158 11;       /* amber-500 — golden orange */
+    --innova-blue: 0 157 255;        /* #009DFF — electric blue */
+    --innova-navy: 8 15 25;          /* #080F19 — dark navy */
+    --innova-gold: 255 170 0;        /* #FFAA00 — golden orange */
     --innova-ice: 240 249 255;       /* sky-50 — ice white */
     /* Surface tokens */
     --surface: 255 255 255;
@@ -59,14 +59,14 @@
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   button, a { touch-action: manipulation; }
   button { transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
-  :focus-visible { outline: 2px solid #06B6D4; outline-offset: 3px; }
+  :focus-visible { outline: 2px solid #009DFF; outline-offset: 3px; }
   input:not([type='radio']):not([type='checkbox']), select, textarea {
     background-color: rgb(var(--surface));
     color: rgb(var(--gray-900));
   }
   input::placeholder, textarea::placeholder { color: rgb(var(--gray-400)); opacity: 1; }
   input[type='radio'], input[type='checkbox'] { accent-color: #2563EB; }
-  ::selection { background: #0891B2; color: white; }
+  ::selection { background: #009DFF; color: white; }
 
   /* Safe area padding for iOS home indicator */
   .safe-area-pb {
@@ -84,8 +84,8 @@
     backdrop-filter: blur(18px);
   }
   .brand-mark, .sidebar-active {
-    background: linear-gradient(135deg, #0ea5e9 0%, #2563EB 100%);
-    box-shadow: 0 6px 18px -9px rgb(14 165 233 / 0.65);
+    background: linear-gradient(135deg, #009DFF 0%, #0070C0 100%);
+    box-shadow: 0 6px 18px -9px rgb(0 157 255 / 0.65);
   }
   .theme-toggle:hover { box-shadow: 0 0 0 3px rgb(6 182 212 / 0.12); }
   .stat-card { position: relative; overflow: hidden; }
@@ -101,7 +101,7 @@
     pointer-events: none;
   }
   .page-content { animation: page-enter 220ms ease-out; }
-  .calendar-today { box-shadow: inset 0 0 0 1.5px #06B6D4; }
+  .calendar-today { box-shadow: inset 0 0 0 1.5px #009DFF; }
   .input {
     @apply w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm
            focus:outline-none focus:ring-2 focus:ring-primary-500 bg-surface;
@@ -113,13 +113,13 @@
   .bg-white { background-color: rgb(var(--surface)); }
   .bg-white.border { box-shadow: var(--card-shadow); }
   .bg-white.rounded-xl { border-radius: 1rem; }
-  .text-secondary { color: #0E7490; }
+  .text-secondary { color: #009DFF; }
   .text-yellow-600 { color: #A16207; }
   .text-green-600 { color: #15803D; }
   .text-red-500 { color: #B91C1C; }
-  .dark .text-primary-600, .dark .text-primary-700, .dark .text-primary-800 { color: #85B4FF; }
-  .dark .hover\:text-primary-600:hover { color: #85B4FF; }
-  .dark .text-secondary { color: #32C5DD; }
+  .dark .text-primary-600, .dark .text-primary-700, .dark .text-primary-800 { color: #4DC4FF; }
+  .dark .hover\:text-primary-600:hover { color: #4DC4FF; }
+  .dark .text-secondary { color: #4DC4FF; }
   .dark .bg-yellow-50, .dark .bg-yellow-100 { background-color: #332C14; }
   .dark .text-yellow-600, .dark .text-yellow-700, .dark .text-yellow-800 { color: #F4D35E; }
   .dark .border-yellow-200, .dark .border-yellow-300 { border-color: #66521C; }
@@ -173,15 +173,15 @@
   .app-shell, .login-shell {
     isolation: isolate;
     background:
-      radial-gradient(ellipse at 4% 10%, rgb(73 179 245 / .22), transparent 48%),
-      radial-gradient(ellipse at 92% 25%, rgb(6 182 212 / .17), transparent 45%),
-      radial-gradient(ellipse at 60% 100%, rgb(149 170 247 / .16), transparent 50%), #E8F1FC;
+      radial-gradient(ellipse at 4% 10%, rgb(0 157 255 / .18), transparent 48%),
+      radial-gradient(ellipse at 92% 25%, rgb(255 170 0 / .08), transparent 45%),
+      radial-gradient(ellipse at 60% 100%, rgb(0 112 192 / .12), transparent 50%), #E8F1FC;
     background-attachment: fixed;
   }
   .dark .app-shell, .dark .login-shell {
     background:
-      radial-gradient(ellipse at 8% 8%, rgb(37 99 235 / .18), transparent 45%),
-      radial-gradient(ellipse at 100% 50%, rgb(8 145 178 / .13), transparent 45%), #080F1F;
+      radial-gradient(ellipse at 8% 8%, rgb(0 157 255 / .15), transparent 45%),
+      radial-gradient(ellipse at 100% 50%, rgb(255 170 0 / .06), transparent 45%), #080F19;
     background-attachment: fixed;
   }
   .app-shell { padding: 16px; gap: 16px; }
@@ -199,8 +199,8 @@
   .sidebar-note, .workspace-pill { border-color: rgb(var(--gray-300) / .5); background: rgb(var(--surface) / .3); }
   .sidebar-note { margin-top: auto; }
   .bottom-nav { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
-  .mobile-nav-active { color: #1d4ed8; background: rgb(37 99 235 / .12); }
-  .dark .mobile-nav-active { color: #9ac4ff; background: rgb(37 99 235 / .25); }
+  .mobile-nav-active { color: #009DFF; background: rgb(0 157 255 / .12); }
+  .dark .mobile-nav-active { color: #4DC4FF; background: rgb(0 157 255 / .2); }
   .modal-backdrop { background: rgb(5 15 35 / .55); backdrop-filter: blur(8px); }
   .modal-panel { max-height: calc(100dvh - 24px); border: 1px solid rgb(var(--glass-edge) / .4); }
   .modal-heading { border-color: rgb(var(--gray-300) / .45); }
@@ -278,43 +278,43 @@ button, a, .innova-fab { -webkit-touch-callout: none; -webkit-user-select: none;
 /* ── INNOVA AI Chat ─────────────────────────────────────────────────── */
 @layer components {
   .innova-fab {
-    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
-    box-shadow: 0 8px 24px -8px rgb(14 165 233 / .65);
+    background: linear-gradient(135deg, #009DFF 0%, #0070C0 100%);
+    box-shadow: 0 8px 24px -8px rgb(0 157 255 / .65);
   }
-  .innova-fab:hover { box-shadow: 0 12px 28px -6px rgb(14 165 233 / .8); }
+  .innova-fab:hover { box-shadow: 0 12px 28px -6px rgb(0 157 255 / .8); }
 
   .innova-chat-panel {
     border-radius: 20px;
     overflow: hidden;
-    box-shadow: 0 24px 60px -18px rgb(8 19 33 / .6), 0 0 0 1px rgb(14 165 233 / .2);
+    box-shadow: 0 24px 60px -18px rgb(8 15 25 / .6), 0 0 0 1px rgb(0 157 255 / .2);
     background: rgb(var(--glass-tint) / .97);
     backdrop-filter: blur(32px) saturate(140%);
     -webkit-backdrop-filter: blur(32px) saturate(140%);
   }
 
   .innova-chat-header {
-    background: linear-gradient(135deg, #0c1f3d 0%, #0369a1 100%);
-    border-bottom: 1px solid rgb(14 165 233 / .2);
+    background: linear-gradient(135deg, #080F19 0%, #00538A 100%);
+    border-bottom: 1px solid rgb(0 157 255 / .25);
   }
 
   .innova-chat-avatar {
-    background: linear-gradient(135deg, #0ea5e9, #2563eb);
-    box-shadow: 0 4px 12px -4px rgb(14 165 233 / .6);
+    background: linear-gradient(135deg, #009DFF, #0070C0);
+    box-shadow: 0 4px 12px -4px rgb(0 157 255 / .6);
   }
 
   .innova-chat-body {
     scrollbar-width: thin;
-    scrollbar-color: rgb(14 165 233 / .3) transparent;
+    scrollbar-color: rgb(0 157 255 / .3) transparent;
   }
 
   .innova-suggestion {
     background: rgb(var(--surface) / .6);
     border: 1px solid rgb(var(--gray-200) / .8);
   }
-  .innova-suggestion:hover { background: rgb(14 165 233 / .08); border-color: rgb(14 165 233 / .3); }
+  .innova-suggestion:hover { background: rgb(0 157 255 / .08); border-color: rgb(0 157 255 / .3); }
 
   .innova-user-bubble {
-    background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    background: linear-gradient(135deg, #0070C0, #009DFF);
   }
 
   .innova-ai-bubble {
@@ -335,10 +335,10 @@ button, a, .innova-fab { -webkit-touch-callout: none; -webkit-user-select: none;
     outline: none;
     min-height: 40px;
   }
-  .innova-chat-input:focus { border-color: #0ea5e9; box-shadow: 0 0 0 3px rgb(14 165 233 / .15); }
+  .innova-chat-input:focus { border-color: #009DFF; box-shadow: 0 0 0 3px rgb(0 157 255 / .15); }
 
   .innova-send-btn {
-    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    background: linear-gradient(135deg, #009DFF, #0070C0);
     color: white;
   }
   .innova-send-btn:not(:disabled):hover { opacity: .9; }
@@ -348,7 +348,7 @@ button, a, .innova-fab { -webkit-touch-callout: none; -webkit-user-select: none;
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #0ea5e9;
+    background: #009DFF;
     animation: innova-bounce 1.2s ease-in-out infinite;
   }
   @keyframes innova-bounce {

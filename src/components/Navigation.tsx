@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Users, FileText, Settings, Wind, ArrowUpRight, CalendarDays } from 'lucide-react'
+import { LayoutDashboard, Users, FileText, Settings, ArrowUpRight, CalendarDays } from 'lucide-react'
 import { ThemeToggle } from './ThemeToggle'
 
 const NAV_ITEMS = [
@@ -16,7 +16,7 @@ export function AppHeader() {
   return (
     <header className="app-header sticky z-30 flex min-h-20 items-center justify-between gap-3 border px-4 py-3 sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white md:hidden"><Wind size={23} strokeWidth={1.7} /></span>
+        <img src="/innova-logo.png" alt="" aria-hidden="true" className="h-10 w-10 shrink-0 rounded-2xl object-contain md:hidden" />
         <div>
           <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-gray-500 sm:text-[10px]">INNOVA AIR <span aria-hidden="true" className="hidden sm:inline">/</span> <span className="hidden sm:inline">AIRE ACONDICIONADO</span></p>
           <p className="mt-1 text-sm font-semibold tracking-tight text-gray-900 sm:text-base">{section}</p>
@@ -51,7 +51,7 @@ export function Sidebar() {
   return (
     <aside className="app-sidebar sticky hidden w-56 shrink-0 flex-col overflow-y-auto border p-4 md:flex lg:w-60 lg:p-5">
       <NavLink to="/" aria-label="INNOVA AIR CONDITION — Inicio" className="mb-10 mt-1 flex items-center gap-3 rounded-xl">
-        <span aria-hidden="true" className="brand-mark flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white"><Wind size={25} strokeWidth={1.6} /></span>
+        <img src="/innova-logo.png" alt="INNOVA AIR CONDITION" className="h-11 w-11 shrink-0 rounded-xl object-contain" />
         <div><p className="text-base font-extrabold tracking-tight text-gray-900">INNOVA<span className="text-secondary"> AIR</span></p><p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-gray-500">Control de servicios</p></div>
       </NavLink>
       <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">Tu negocio</p>
@@ -64,7 +64,7 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="sidebar-note mt-auto rounded-2xl border p-4">
-        <Wind aria-hidden="true" className="mb-3 text-secondary" size={25} strokeWidth={1.4} />
+        <img src="/innova-logo.png" alt="" aria-hidden="true" className="mb-3 h-7 w-7 object-contain" />
         <p className="text-sm font-bold text-gray-900">Menos pendientes.<br />Más tranquilidad.</p>
         <p className="mt-2 text-xs leading-relaxed text-gray-500">Clientes, visitas y servicios en un solo lugar.</p>
         <NavLink to="/clientes" className="mt-4 flex min-h-8 items-center gap-1.5 text-xs font-semibold text-primary-600">Ver mis clientes <ArrowUpRight aria-hidden="true" size={14} /></NavLink>
