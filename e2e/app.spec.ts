@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 
 // All auth, database, Edge Function and Calendar requests are intercepted.
 // No credentials, fixtures, mutations or messages reach a real project.
@@ -489,4 +490,36 @@ test('retained pending appointments still synchronize for an inactive client',as
   await expect.poll(()=>state.googleWrites.length).toBe(1)
   expect(state.googleWrites[0].body.colorId).toBe('5')
   expect(state.record.status).toBe('pending')
+})
+
+// ── Accessibility (axe-core) ─────────────────────────────────────────────────
+
+test('login page has no critical accessibility violations', async ({page}) => {
+  await fixture(page, false)
+  await page.goto('/')
+  await expect(page.getByRole('heading', {name: 'Iniciar sesión'})).toBeVisible()
+  const results = await new AxeBuilder({page})
+    .withTags(['wcag2a', 'wcag2aa'])
+    .exclude('.innova-fab') // FAB is hidden on login
+    .analyze()
+  const critical = results.violations.filter(v => v.impact === 'critical' || v.impact === 'serious')
+  if (critical.length > 0) {
+    console.error('Accessibility violations:', JSON.stringify(critical.map(v => ({id: v.id, impact: v.impact, description: v.description, nodes: v.nodes.length})), null, 2))
+  }
+  expect(critical).toHaveLength(0)
+})
+
+test('dashboard has no critical accessibility violations', async ({page}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await fixture(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', {name: 'Tu negocio, al día.'})).toBeVisible()
+  const results = await new AxeBuilder({page})
+    .withTags(['wcag2a', 'wcag2aa'])
+    .analyze()
+  const critical = results.violations.filter(v => v.impact === 'critical' || v.impact === 'serious')
+  if (critical.length > 0) {
+    console.error('Accessibility violations:', JSON.stringify(critical.map(v => ({id: v.id, impact: v.impact, description: v.description, nodes: v.nodes.length})), null, 2))
+  }
+  expect(critical).toHaveLength(0)
 })
