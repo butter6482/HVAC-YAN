@@ -143,7 +143,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Nombre */}
           <div>
-            <label htmlFor="client-field-1" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="client-field-1" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Nombre completo <span className="text-red-500">*</span>
             </label>
             <input id="client-field-1"
@@ -160,7 +160,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Teléfono */}
           <div>
-            <label htmlFor="client-field-2" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="client-field-2" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Teléfono <span className="text-red-500">*</span>
             </label>
             <input id="client-field-2"
@@ -175,8 +175,8 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Email */}
           <div>
-            <label htmlFor="client-field-3" className="block text-sm font-medium text-gray-700 mb-1">
-              Correo electrónico <span className="text-gray-400 font-normal">(opcional)</span>
+            <label htmlFor="client-field-3" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Correo electrónico <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional)</span>
             </label>
             <input id="client-field-3"
               type="email"
@@ -189,8 +189,8 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Dirección */}
           <div>
-            <label htmlFor="client-field-4" className="block text-sm font-medium text-gray-700 mb-1">
-              Dirección <span className="text-gray-400 font-normal">(opcional)</span>
+            <label htmlFor="client-field-4" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Dirección <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional)</span>
             </label>
             <input id="client-field-4"
               type="text"
@@ -204,7 +204,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
           {/* Aires y frecuencia en fila */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="client-field-5" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="client-field-5" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Cantidad de aires <span className="text-red-500">*</span>
               </label>
               <input id="client-field-5"
@@ -218,7 +218,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
               />
             </div>
             <div>
-              <label htmlFor="client-field-6" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="client-field-6" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Frecuencia <span className="text-red-500">*</span>
               </label>
               <select id="client-field-6"
@@ -235,7 +235,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Fecha último mantenimiento */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Fecha del último mantenimiento / instalación <span className="text-red-500">*</span>
             </label>
             <div className="grid grid-cols-2 gap-2 mb-3">
@@ -250,7 +250,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label htmlFor="client-last-date" className="block text-xs text-gray-500 mb-1">Último / instalación</label>
+                <label htmlFor="client-last-date" className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Último / instalación</label>
                 <input
                   id="client-last-date"
                   type="date"
@@ -258,30 +258,30 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
                   disabled={dateMode !== 'last'}
                   value={form.last_maintenance_date}
                   onChange={e => changeMaintenanceDate(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm disabled:bg-gray-100 disabled:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="w-full border border-gray-300 dark:border-white/10 rounded-lg px-3 py-2.5 text-sm disabled:bg-gray-100 dark:disabled:bg-white/5 disabled:text-gray-400 dark:disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
               <div>
-                <label htmlFor="client-field-7" className="block text-xs text-gray-500 mb-1">Próximo mantenimiento</label>
+                <label htmlFor="client-field-7" className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Próximo mantenimiento</label>
                 <input id="client-field-7"
                   type="date"
                   required
                   disabled={dateMode !== 'next'}
                   value={form.next_maintenance_date}
                   onChange={e => changeMaintenanceDate(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm disabled:bg-gray-100 disabled:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="w-full border border-gray-300 dark:border-white/10 rounded-lg px-3 py-2.5 text-sm disabled:bg-gray-100 dark:disabled:bg-white/5 disabled:text-gray-400 dark:disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
             </div>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
               La otra fecha se calcula automáticamente según la frecuencia. El mantenimiento pendiente se añadirá al calendario en amarillo.
             </p>
           </div>
 
           {!isEdit && (
             <div>
-              <label htmlFor="client-field-8" className="block text-sm font-medium text-gray-700 mb-1">
-                Precio de este mantenimiento ($) <span className="text-gray-400 font-normal">(opcional)</span>
+              <label htmlFor="client-field-8" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Precio de este mantenimiento ($) <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional)</span>
               </label>
               <input id="client-field-8"
                 type="number" min="0" step="0.01"
@@ -295,8 +295,8 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
 
           {/* Notas */}
           <div>
-            <label htmlFor="client-field-9" className="block text-sm font-medium text-gray-700 mb-1">
-              Notas <span className="text-gray-400 font-normal">(opcional)</span>
+            <label htmlFor="client-field-9" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Notas <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional)</span>
             </label>
             <textarea id="client-field-9"
               rows={3}
@@ -313,7 +313,7 @@ export function ClientForm({ initial, onSubmit, onCancel }: Props) {
               type="button"
               disabled={loading}
               onClick={onCancel}
-              className="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50"
+              className="flex-1 py-3 border border-gray-300 dark:border-white/15 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/8"
             >
               Cancelar
             </button>

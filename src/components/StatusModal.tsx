@@ -51,7 +51,7 @@ export function StatusModal({ record, targetStatus, onConfirm, onCancel }: Props
           )}
 
           {targetStatus === 'completed' && (
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-600 dark:text-gray-300">
               Se registrará como completado hoy y se calculará el próximo mantenimiento de{' '}
               <strong>{record.client.full_name}</strong> automáticamente.
             </p>
@@ -59,8 +59,8 @@ export function StatusModal({ record, targetStatus, onConfirm, onCancel }: Props
 
           {targetStatus === 'cancelled' && (
             <div>
-              <label htmlFor="cancellation-reason" className="block text-sm font-medium text-gray-700 mb-1">
-                Motivo de cancelación <span className="text-gray-400 font-normal">(opcional)</span>
+              <label htmlFor="cancellation-reason" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Motivo de cancelación <span className="text-gray-400 dark:text-gray-500 font-normal">(opcional)</span>
               </label>
               <textarea
                 id="cancellation-reason"
@@ -81,7 +81,7 @@ export function StatusModal({ record, targetStatus, onConfirm, onCancel }: Props
             <button
               onClick={onCancel}
               disabled={loading}
-              className="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50"
+              className="flex-1 py-2.5 border border-gray-300 dark:border-white/15 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/8"
             >
               Cancelar
             </button>

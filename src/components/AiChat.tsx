@@ -18,7 +18,11 @@ const SUGGESTED = [
   { icon: Search,    label: '¿Qué citas tiene García?' },
 ]
 
-async function askAI(message: string, history: { role: string; content: string }[]): Promise<{ reply: string; toolsUsed?: string[] }> {
+async function askAI(
+  message: string,
+  history: { role: string; content: string }[],
+  signal: AbortSignal,
+): Promise<{ reply: string; toolsUsed?: string[] }> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) return { reply: 'Tu sesión expiró. Vuelve a iniciar sesión.' }
 
@@ -29,9 +33,13 @@ async function askAI(message: string, history: { role: string; content: string }
       'Authorization': `Bearer ${session.access_token}`,
     },
     body: JSON.stringify({ message, history }),
+    signal,
   })
 
-  if (!res.ok) return { reply: 'No pude procesar tu pregunta. Inténtalo de nuevo.' }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { error?: string }
+    return { reply: err.error ?? 'No pude procesar tu pregunta. Inténtalo de nuevo.' }
+  }
   const data = await res.json() as { reply: string; toolsUsed?: string[] }
   return { reply: data.reply ?? 'Sin respuesta.', toolsUsed: data.toolsUsed }
 }
@@ -83,14 +91,27 @@ export function AiChat() {
     setMessages(prev => [...prev, userMsg, thinkingMsg])
     setLoading(true)
 
-    const history = messages.map(m => ({ role: m.role, content: m.text }))
-    const { reply, toolsUsed } = await askAI(msg, history)
+    const controller = new AbortController()
+    // 32s client timeout — slightly longer than the backend 25s, so backend error wins
+    const timer = setTimeout(() => controller.abort(), 32_000)
 
-    setMessages(prev => [
-      ...prev.slice(0, -1),
-      { role: 'assistant', text: reply, toolsUsed: toolsUsed ?? [] },
-    ])
-    setLoading(false)
+    try {
+      const history = messages.map(m => ({ role: m.role, content: m.text }))
+      const { reply, toolsUsed } = await askAI(msg, history, controller.signal)
+      setMessages(prev => [
+        ...prev.slice(0, -1),
+        { role: 'assistant', text: reply, toolsUsed: toolsUsed ?? [] },
+      ])
+    } catch (e) {
+      const isAbort = (e as Error)?.name === 'AbortError'
+      setMessages(prev => [
+        ...prev.slice(0, -1),
+        { role: 'assistant', text: isAbort ? 'Tiempo de espera agotado. Intenta de nuevo.' : 'Error de conexión. Verifica tu red e inténtalo de nuevo.' },
+      ])
+    } finally {
+      clearTimeout(timer)
+      setLoading(false)
+    }
   }
 
   const hasMessages = messages.length > 0

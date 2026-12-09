@@ -1,0 +1,121 @@
+{
+  "project_dir": "c:\\Users\\aleja\\Downloads\\HVAC-YAN\\hvac-yan",
+  "git_remote": "origin",
+  "git_main_branch": "main",
+  "overnight_branch": "feat/overnight-visual-v1",
+  "github_repo": "butter6482/hvac-yan",
+  "timezone": "America/Puerto_Rico",
+  "codex_refresh_hour_pr": 3,
+  "codex_refresh_minute_pr": 13,
+  "max_retries_per_bug": 3,
+  "task_timeout_seconds": 600,
+  "playwright_timeout_ms": 30000,
+  "ollama_model": "gpt-oss:20b",
+  "ollama_url": "http://localhost:11434/api/generate",
+  "dev_server_port": 5173,
+  "artifacts_dir": "artifacts",
+  "logs_dir": "automation\\logs",
+  "screenshots_dir": "automation\\screenshots",
+  "reference_target": "artifacts\\reference\\target-design.png",
+  "reference_current": "artifacts\\reference\\current-design.png",
+  "reference_logo": "artifacts\\reference\\innova-logo.png",
+  "tasks": [
+    {
+      "id": "T01",
+      "priority": 0,
+      "title": "Create overnight feature branch",
+      "agent": "system",
+      "type": "git",
+      "description": "Create feat/overnight-visual-v1 from main and push",
+      "status": "pending"
+    },
+    {
+      "id": "T02",
+      "priority": 0,
+      "title": "Test AI Assistant end-to-end",
+      "agent": "codex",
+      "type": "test",
+      "description": "Start dev server, open http://localhost:5173, open the AI chat bubble, type 'Hola, responde OK', wait for response, take screenshot. If response arrives within 30s = PASS. If stuck = investigate the edge function logs and fix.",
+      "verify": "playwright test e2e/ai-assistant.spec.ts",
+      "status": "pending",
+      "codex_prompt": "TASK: Test the INNOVA AI Assistant end-to-end.\n\n1. Start the dev server: npm run dev (background)\n2. Wait 10s for it to start\n3. Run: npx playwright test e2e/ --grep 'AI\\|chat\\|asistente' --reporter=list 2>&1 | head -50\n4. If no AI test exists, create a minimal one at e2e/ai-smoke.spec.ts that:\n   - Opens http://localhost:5173\n   - Clicks the floating blue chat button (bottom-right)\n   - Types 'Hola, responde OK' in the input\n   - Clicks send\n   - Waits up to 30s for a non-empty response element\n   - Takes a screenshot to automation/screenshots/ai-test-result.png\n   - Passes if response contains any text, fails if still 'thinking' after 30s\n5. Run the test\n6. If PASS: write 'AI_ASSISTANT: PASS' to automation/logs/ai-status.txt\n7. If FAIL: check Supabase edge function logs via: npx supabase functions logs ai-chat --project-ref mgydybjgeupywvvmoyot 2>&1 | tail -50\n   Then write the error to automation/logs/ai-status.txt\nDo NOT modify the edge function unless you have clear evidence of what is broken."
+    },
+    {
+      "id": "T03",
+      "priority": 1,
+      "title": "Visual transformation - Dark glassmorphism base",
+      "agent": "codex",
+      "type": "visual",
+      "description": "Transform the app UI toward the target dark glassmorphism design. Analyze target-design.png vs current-design.png and implement the CSS changes.",
+      "status": "pending",
+      "codex_prompt": "VISUAL TRANSFORMATION TASK for INNOVA AIR CONDITION app.\n\nReference images:\n- Target: artifacts/reference/target-design.png (what we want)\n- Current: artifacts/reference/current-design.png (what we have)\n- Logo: artifacts/reference/innova-logo.png\n\nINSTRUCTIONS:\n1. Study both images carefully\n2. The target has: deep dark background (#080F19), glassmorphism cards with blur/transparency, electric blue (#009DFF) accents, golden orange (#FFAA00) CTAs, luminous borders, ambient blue/orange glow effects\n3. Current state: already has some dark theme but lacks the depth, glass effects, and polish of the target\n\nIMPLEMENT these changes in src/index.css and relevant component files:\n\nA) SIDEBAR (src/components/Navigation.tsx + CSS):\n   - Make logo larger and more prominent (h-14 w-14 minimum)\n   - Glass background: rgba(20, 36, 55, 0.85) with backdrop-blur-xl\n   - Blue glow on active nav item\n   - Border: 1px solid rgba(41, 67, 93, 0.6)\n   - Bottom section: add subtle HVAC illustration or keep current note widget with better styling\n\nB) DASHBOARD (src/pages/Dashboard.tsx or similar):\n   - Glass cards with: background rgba(20, 36, 55, 0.7), backdrop-blur-md, border rgba(41,67,93,0.5)\n   - Stat cards: show metric prominently with color-coded indicator\n   - Better horizontal layout - no dead space\n   - Status chips: pending=amber, confirmed=blue, completed=green, cancelled=red\n\nC) CALENDAR (wherever it lives):\n   - Selected day: blue translucent bg + blue border + glow + VISIBLE number (not white box that hides it)\n   - Today: different style than selected\n   - Maintenance dots below numbers\n   - Calendar + Agenda side by side on desktop, stacked on mobile\n   - 'Hoy' button in golden orange\n   - 'Programar Mantenimiento' CTA in golden orange (#FFAA00)\n\nD) AI ASSISTANT:\n   - Floating button: glass pill or round button with blue glow\n   - Chat panel: dark glass, integrated look\n   - Loading state: animated dots or shimmer\n   - User message: right-aligned, blue background\n   - AI response: left-aligned, dark glass card\n\nE) GLOBAL:\n   - Body background: radial gradient from #10243A to #080F19\n   - Ambient blue glow top-left area\n   - Ambient orange glow subtle somewhere\n   - All cards: glass effect\n   - Font: keep Inter, increase contrast\n\nAfter implementing:\n1. Run: npm run build 2>&1 | tail -20 to verify no build errors\n2. Take screenshots of the result via playwright:\n   npx playwright screenshot --browser=chromium http://localhost:5173 automation/screenshots/after-visual-01.png\n3. Commit: git add -A && git commit -m 'feat: dark glassmorphism visual transformation'\n\nDO NOT break any existing functionality. Only CSS/style changes."
+    },
+    {
+      "id": "T04",
+      "priority": 1,
+      "title": "Visual iteration - Compare and refine",
+      "agent": "codex",
+      "type": "visual",
+      "description": "Compare screenshots with target and refine the UI",
+      "status": "pending",
+      "codex_prompt": "VISUAL REFINEMENT TASK.\n\nCompare automation/screenshots/after-visual-01.png with artifacts/reference/target-design.png.\n\n1. Open both images and identify the 3-5 biggest remaining differences\n2. Focus on:\n   - Calendar: does selected day show number clearly? Are dots visible?\n   - Sidebar: is logo large enough?\n   - Cards: do they have proper glass effect?\n   - Spacing: is there dead space?\n   - Colors: is the blue glow present?\n3. Implement the fixes\n4. Take new screenshot: automation/screenshots/after-visual-02.png\n5. If significantly closer to target: git add -A && git commit -m 'feat: visual refinement pass 2'\n6. Write a brief comparison summary to automation/logs/visual-progress.txt"
+    },
+    {
+      "id": "T05",
+      "priority": 2,
+      "title": "Fix push notifications RLS policy",
+      "agent": "codex",
+      "type": "backend",
+      "description": "Investigate and fix the RLS INSERT policy for push_subscriptions table",
+      "status": "pending",
+      "codex_prompt": "TASK: Fix push_subscriptions RLS INSERT policy.\n\nError encountered: 'new row violates row-level security policy for table push_subscriptions'\n\n1. Check current RLS policies:\n   - Look in supabase/migrations/ for push_subscriptions table definition\n   - Find where INSERT policy is defined\n2. The issue is likely: the INSERT policy requires user_id = auth.uid() but the INSERT is happening without proper user_id assignment\n3. Fix approach:\n   a. Check src/ for where push subscription is saved (look for pushSubscription, vapid, subscribe)\n   b. Ensure the INSERT includes user_id: (await supabase.auth.getUser()).data.user.id\n   c. If migration needed, add one to supabase/migrations/\n4. Test: check that the INSERT policy allows authenticated users to insert rows where user_id = auth.uid()\n5. DO NOT disable RLS\n6. If migration needed, create: supabase/migrations/YYYYMMDD_fix_push_subscriptions_rls.sql\n7. Commit if changes made: git add -A && git commit -m 'fix: push_subscriptions RLS INSERT policy'"
+    },
+    {
+      "id": "T06",
+      "priority": 2,
+      "title": "Responsive testing",
+      "agent": "codex",
+      "type": "test",
+      "description": "Test the app across multiple viewports and fix mobile issues",
+      "status": "pending",
+      "codex_prompt": "TASK: Responsive testing for INNOVA AIR CONDITION.\n\n1. Create e2e/responsive.spec.ts that tests these viewports:\n   - Mobile small: 375x667\n   - iPhone standard: 390x844\n   - iPhone large: 430x932\n   - Laptop: 1280x800\n   - 1080p: 1920x1080\n\n2. For each viewport:\n   - Navigate to http://localhost:5173\n   - Take screenshot to automation/screenshots/responsive-{name}.png\n   - Check no horizontal scroll\n   - Check navigation is visible (bottom nav on mobile, sidebar on desktop)\n   - Check text is readable\n\n3. Run the tests\n4. Fix any critical layout issues found (overflows, invisible elements, broken layouts)\n5. Commit if fixes made: git add -A && git commit -m 'fix: responsive layout issues'"
+    },
+    {
+      "id": "T07",
+      "priority": 3,
+      "title": "Push and monitor CI",
+      "agent": "system",
+      "type": "ci",
+      "description": "Push overnight branch to GitHub and monitor CI until pass or fail",
+      "status": "pending"
+    },
+    {
+      "id": "T08",
+      "priority": 3,
+      "title": "Create PR for overnight work",
+      "agent": "system",
+      "type": "git",
+      "description": "Create PR from feat/overnight-visual-v1 to main",
+      "status": "pending"
+    },
+    {
+      "id": "T09",
+      "priority": 4,
+      "title": "Lighthouse optimization",
+      "agent": "codex",
+      "type": "performance",
+      "description": "Run Lighthouse and optimize for Performance >= 90, Accessibility >= 95",
+      "status": "pending",
+      "codex_prompt": "TASK: Lighthouse optimization.\n\n1. Run Lighthouse via: npx lhci autorun --config=.lighthouserc.json 2>&1 | tail -30\n   Or if not configured: npx lighthouse http://localhost:5173 --output=json --output-path=automation/logs/lighthouse.json --chrome-flags='--headless' 2>&1 | tail -20\n2. Check scores: Performance, Accessibility, Best Practices\n3. If Accessibility < 95: check for contrast issues, missing aria labels, missing alt text\n4. If Performance < 90: check for large images, render-blocking resources\n5. Fix the top 3 issues found\n6. Commit if changes: git add -A && git commit -m 'perf: lighthouse optimizations'"
+    },
+    {
+      "id": "T10",
+      "priority": 5,
+      "title": "Generate overnight report",
+      "agent": "system",
+      "type": "report",
+      "description": "Generate the final overnight report",
+      "status": "pending"
+    }
+  ]
+}

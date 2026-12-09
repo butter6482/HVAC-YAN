@@ -36,14 +36,14 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
   })()
 
   return (
-    <div className={`relative bg-white rounded-xl border p-4 space-y-3 ${showActions ? 'z-30' : ''} ${
-      overdue ? 'border-red-200 bg-red-50/30' : 'border-gray-100'
+    <div className={`relative space-y-3 rounded-xl border bg-white p-4 ${showActions ? 'z-30' : ''} ${
+      overdue ? 'border-red-200 dark:border-red-800/50' : ''
     }`}>
       {/* Row 1: nombre + badge */}
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-semibold text-gray-900 text-sm">{client.full_name}</p>
-          <p className="text-xs text-gray-500 mt-0.5">{shortAddress(client.address)}</p>
+          <p className="text-sm font-semibold text-gray-900 dark:text-white">{client.full_name}</p>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{shortAddress(client.address)}</p>
         </div>
         <StatusBadge status={record.status} overdue={overdue} />
       </div>
@@ -51,28 +51,28 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
       <GoogleSyncBadge record={record} />
 
       {/* Row 2: datos */}
-      <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600">
+      <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600 dark:text-gray-400">
         <span className="flex items-center gap-1">
-          <Calendar className="w-3.5 h-3.5" />
+          <Calendar className="h-3.5 w-3.5" />
           {formatDateES(record.due_date)}
         </span>
-        {record.price !== null && <span className="font-medium text-gray-700">${record.price.toFixed(2)}</span>}
+        {record.price !== null && <span className="font-medium text-gray-700 dark:text-gray-300">${record.price.toFixed(2)}</span>}
         <span className="flex items-center gap-1">
-          <Wrench className="w-3.5 h-3.5" />
+          <Wrench className="h-3.5 w-3.5" />
           {client.equipment_count} {client.equipment_count === 1 ? 'aire' : 'aires'}
         </span>
       </div>
 
-      {record.scheduled_at && <p className="text-xs text-gray-600">Llegada: {new Date(record.scheduled_at).toLocaleTimeString('es-PR', {timeZone:'America/Puerto_Rico',hour:'2-digit',minute:'2-digit'})} · {record.duration_hours ?? 1} h</p>}
-      {!record.scheduled_at && record.status === 'pending' && <p className="text-xs text-yellow-700">Sin hora asignada · en Google aparece en «Todo el día» cuando está sincronizada.</p>}
+      {record.scheduled_at && <p className="text-xs text-gray-600 dark:text-gray-400">Llegada: {new Date(record.scheduled_at).toLocaleTimeString('es-PR', {timeZone:'America/Puerto_Rico',hour:'2-digit',minute:'2-digit'})} · {record.duration_hours ?? 1} h</p>}
+      {!record.scheduled_at && record.status === 'pending' && <p className="text-xs text-yellow-700 dark:text-yellow-500">Sin hora asignada · en Google aparece en «Todo el día» cuando está sincronizada.</p>}
       {/* Row 3: acciones */}
       <div className="flex items-center gap-2 pt-1">
         {/* Llamar */}
         <a
           href={telHref(client.phone)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50"
+          className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/8"
         >
-          <Phone className="w-3.5 h-3.5" />
+          <Phone className="h-3.5 w-3.5" />
           Llamar
         </a>
 
@@ -81,7 +81,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
           href={whatsappHref(client.phone)}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50"
+          className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/8"
         >
           <MessageCircle className="w-3.5 h-3.5" />
           WhatsApp
@@ -100,7 +100,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
 
             {showActions && (
               <>
-                <div className="absolute right-0 top-full mt-1 z-20 bg-surface border border-gray-200 rounded-xl shadow-lg overflow-hidden min-w-52">
+                <div className="absolute right-0 top-full z-20 mt-1 min-w-52 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg backdrop-blur-xl dark:border-white/10 dark:bg-[#0f1c2e]">
                   {nextStatuses.map(s => (
                     <button
                       key={s}
@@ -108,7 +108,7 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
                         setShowActions(false)
                         onStatusChange(record.id, s, record)
                       }}
-                      className="w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 text-gray-700"
+                      className="w-full px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/8"
                     >
                       {s === 'scheduled' && record.status === 'scheduled' ? 'Cambiar fecha y hora' : STATUS_LABELS[s]}
                     </button>
