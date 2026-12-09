@@ -36,7 +36,7 @@ export function DashboardPage() {
   async function handleScheduleConfirm(scheduledAt: string, durationHours: number, price: number | null) {
     if (!scheduleTarget) return
     const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, price, durationHours)
-    if (error) throw new Error('No se pudo guardar la cita. Int?ntalo de nuevo.')
+    if (error) throw new Error('No se pudo guardar la cita. Inténtalo de nuevo.')
     setScheduleTarget(null)
     refresh()
   }
@@ -131,7 +131,7 @@ export function DashboardPage() {
             onClick={() => setFilterStatus(s)}
             className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
               filterStatus === s
-                ? 'bg-primary-600 text-white border-primary-600'
+                ? 'bg-primary-700 text-white border-primary-700'
                 : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
             }`}
           >
@@ -165,9 +165,9 @@ export function DashboardPage() {
       <div className="space-y-5">
         <MaintenanceMonth year={year} month={month} records={records} />
         <section className="rounded-2xl border border-primary-200 bg-primary-50 p-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-secondary">Servicios realizados</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary-900">Servicios realizados</p>
           <p className="mt-3 text-3xl font-extrabold tracking-tight text-gray-900">${stats.totalRevenue.toFixed(2)}</p>
-          <p className="mt-2 text-xs leading-relaxed text-gray-500">Total de servicios completados del período seleccionado.</p>
+          <p className="mt-2 text-xs leading-relaxed text-gray-700">Total de servicios completados del período seleccionado.</p>
         </section>
       </div>
       </div>
@@ -212,7 +212,7 @@ function MiniStat({ label, value, color, bg }: {
   return (
     <div className={`${bg} rounded-xl px-3 py-2.5`}>
       <p className={`text-lg font-bold ${color}`}>{value}</p>
-      <p className="text-xs text-gray-600">{label}</p>
+      <p className="text-xs text-gray-800">{label}</p>
     </div>
   )
 }

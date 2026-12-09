@@ -97,7 +97,7 @@ export function SettingsPage() {
             const result = await updateSettings({selected_calendar_id:id})
             if (result.error) throw new Error('No se pudo guardar el calendario.')
             nudgeCalendarOutbox()
-            return 'Calendario guardado. Las citas se enviar?n en segundo plano; las enlazadas conservan su calendario original.'
+            return 'Calendario guardado. Las citas se enviarán en segundo plano; las enlazadas conservan su calendario original.'
           })
         }}><option value="" disabled>Selecciona un calendario</option>{calendars.map(item => <option key={item.id} value={item.id}>{item.summary}{item.primary ? ' (principal)' : ''}</option>)}</select>
       </label>}

@@ -2,11 +2,11 @@ import { supabase } from '@/lib/supabase'
 
 export type PushStatus = 'unsupported' | 'denied' | 'subscribed' | 'unsubscribed'
 
-function urlBase64ToUint8Array(base64: string): Uint8Array {
+function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4)
   const b64 = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/')
   const raw = atob(b64)
-  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)))
+  return new Uint8Array([...raw].map(c => c.charCodeAt(0)))
 }
 
 export async function getPushStatus(): Promise<PushStatus> {
@@ -35,8 +35,10 @@ export async function subscribePush(): Promise<{ error: string | null }> {
     })
 
     const json = sub.toJSON()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' }
     const { error } = await supabase.from('push_subscriptions').upsert(
-      { endpoint: json.endpoint!, p256dh: json.keys?.p256dh, auth: json.keys?.auth },
+      { user_id: user.id, endpoint: json.endpoint!, p256dh: json.keys?.p256dh, auth: json.keys?.auth },
       { onConflict: 'user_id,endpoint' }
     )
     return { error: error?.message ?? null }
