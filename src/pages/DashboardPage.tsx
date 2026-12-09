@@ -89,35 +89,42 @@ export function DashboardPage() {
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Clientes activos" value={clients.length} Icon={Users} color="text-primary-600" />
-        <StatCard label="Mantenimientos" value={stats.total} Icon={CalIcon} color="text-gray-600" />
-        <StatCard label="Aires este mes" value={stats.totalEquipment} Icon={Wrench} color="text-gray-600" />
-        <StatCard label="Vencidos" value={stats.overdue} Icon={AlertCircle} color="text-red-500" />
+        <StatCard label="Clientes activos"  value={clients.length}       Icon={Users}      color="text-primary-600" glow="rgb(0 157 255 / 0.4)" />
+        <StatCard label="Mantenimientos"    value={stats.total}          Icon={CalIcon}    color="text-gray-600" />
+        <StatCard label="Aires este mes"    value={stats.totalEquipment} Icon={Wrench}     color="text-gray-600" />
+        <StatCard label="Vencidos"          value={stats.overdue}        Icon={AlertCircle} color="text-red-500" glow="rgb(239 68 68 / 0.4)" />
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_290px]">
       <div className="min-w-0 space-y-6">
       {/* Estado breakdown */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <MiniStat label="Pendientes"  value={stats.pending}   color="text-yellow-600" bg="bg-yellow-50" />
-        <MiniStat label="Confirmados" value={stats.scheduled} color="text-blue-600"   bg="bg-blue-50" />
-        <MiniStat label="Completados" value={stats.completed} color="text-green-600"  bg="bg-green-50" />
-        <MiniStat label="Cancelados"  value={stats.cancelled} color="text-red-600"    bg="bg-red-50" />
+        <MiniStat label="Pendientes"  value={stats.pending}   color="text-yellow-600" borderColor="border-l-yellow-400" />
+        <MiniStat label="Confirmados" value={stats.scheduled} color="text-blue-600"   borderColor="border-l-blue-500" />
+        <MiniStat label="Completados" value={stats.completed} color="text-green-600"  borderColor="border-l-green-500" />
+        <MiniStat label="Cancelados"  value={stats.cancelled} color="text-red-600"    borderColor="border-l-red-400" />
       </div>
 
       {/* Barra de progreso */}
-      <div className="bg-white rounded-xl border border-gray-100 p-4">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-gray-700">Progreso del mes</span>
-          <span className="text-sm font-bold text-primary-600">{completionPct}%</span>
+      <div className="bg-white rounded-2xl border border-glass-border p-4">
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-sm font-semibold text-gray-700">Progreso del mes</span>
+          <span className="text-sm font-extrabold text-primary-600">{completionPct}%</span>
         </div>
-        <div className="w-full bg-gray-100 rounded-full h-2.5">
+        <div className="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
           <div
-            className="bg-green-500 h-2.5 rounded-full transition-all"
-            style={{ width: `${completionPct}%` }}
+            className="h-3 rounded-full transition-all duration-700"
+            style={{
+              width: `${completionPct}%`,
+              background: completionPct >= 75
+                ? 'linear-gradient(90deg, #22c55e, #16a34a)'
+                : completionPct >= 40
+                  ? 'linear-gradient(90deg, #009DFF, #0070C0)'
+                  : 'linear-gradient(90deg, #FFAA00, #F97316)',
+            }}
           />
         </div>
-        <p className="text-xs text-gray-400 mt-1.5">
+        <p className="text-xs text-gray-400 mt-2">
           {stats.completed} de {stats.total} completados
         </p>
       </div>
@@ -164,10 +171,14 @@ export function DashboardPage() {
       </div>
       <div className="space-y-5">
         <MaintenanceMonth year={year} month={month} records={records} />
-        <section className="rounded-2xl border border-primary-200 bg-primary-50 p-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary-900">Servicios realizados</p>
-          <p className="mt-3 text-3xl font-extrabold tracking-tight text-gray-900">${stats.totalRevenue.toFixed(2)}</p>
-          <p className="mt-2 text-xs leading-relaxed text-gray-700">Total de servicios completados del período seleccionado.</p>
+        <section
+          className="rounded-2xl border border-glass-border p-5 relative overflow-hidden"
+          style={{ background: 'linear-gradient(135deg, rgb(var(--primary-soft)) 0%, rgb(var(--surface)) 100%)' }}
+        >
+          <div className="absolute right-0 top-0 h-24 w-24 rounded-full opacity-20" style={{ background: 'radial-gradient(circle, #FFAA00, transparent)', transform: 'translate(30%, -30%)' }} aria-hidden="true" />
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-secondary">Ingresos del período</p>
+          <p className="mt-2 text-4xl font-extrabold tracking-tight text-gray-900">${stats.totalRevenue.toFixed(2)}</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-gray-500">Servicios completados · {monthName(month)} {year}</p>
         </section>
       </div>
       </div>
@@ -194,25 +205,30 @@ export function DashboardPage() {
   )
 }
 
-function StatCard({ label, value, Icon, color }: {
-  label: string; value: number; Icon: React.ElementType; color: string
+function StatCard({ label, value, Icon, color, glow }: {
+  label: string; value: number; Icon: React.ElementType; color: string; glow?: string
 }) {
   return (
-    <div className="stat-card bg-white rounded-xl border border-gray-100 p-4 sm:p-5">
-      <div className={`${color} mb-5 flex h-10 w-10 items-center justify-center rounded-xl bg-gray-50`}><Icon className="w-5 h-5" /></div>
+    <div className="stat-card bg-white rounded-2xl border border-glass-border p-4 sm:p-5">
+      <div
+        className={`${color} mb-4 flex h-10 w-10 items-center justify-center rounded-xl`}
+        style={{ background: 'rgb(var(--primary-soft))', boxShadow: glow ? `0 4px 14px -4px ${glow}` : undefined }}
+      >
+        <Icon className="w-5 h-5" />
+      </div>
       <p className="text-3xl font-extrabold tracking-tight text-gray-900">{value}</p>
       <p className="text-xs font-medium text-gray-500 mt-1.5">{label}</p>
     </div>
   )
 }
 
-function MiniStat({ label, value, color, bg }: {
-  label: string; value: number; color: string; bg: string
+function MiniStat({ label, value, color, borderColor }: {
+  label: string; value: number; color: string; borderColor: string
 }) {
   return (
-    <div className={`${bg} rounded-xl px-3 py-2.5`}>
+    <div className={`bg-white rounded-xl border-l-4 ${borderColor} border border-glass-border px-3 py-2.5`}>
       <p className={`text-lg font-bold ${color}`}>{value}</p>
-      <p className="text-xs text-gray-800">{label}</p>
+      <p className="text-xs text-gray-500">{label}</p>
     </div>
   )
 }
