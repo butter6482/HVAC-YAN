@@ -50,6 +50,19 @@ const PROVIDERS = [
 
 const TIMEOUT_MS = 25_000
 
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+
+function json(body: unknown, init?: ResponseInit) {
+  return new Response(JSON.stringify(body), {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...CORS, ...(init?.headers ?? {}) },
+  })
+}
+
 // ─── Tool definitions ────────────────────────────────────────────────────────
 
 const TOOLS = [
@@ -431,23 +444,24 @@ async function callProvider(
 // ─── Main handler ─────────────────────────────────────────────────────────────
 
 Deno.serve(async (req: Request) => {
-  if (req.method !== 'POST') return Response.json({error:'Método no permitido'}, {status:405})
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+  if (req.method !== 'POST') return json({error:'Método no permitido'}, {status:405})
 
   const authHeader = req.headers.get('Authorization')
-  if (!authHeader) return Response.json({error:'No autorizado'}, {status:401})
+  if (!authHeader) return json({error:'No autorizado'}, {status:401})
 
   const {data:{user}, error:authErr} = await db.auth.getUser(authHeader.replace('Bearer ', ''))
-  if (authErr || !user) return Response.json({error:'Sesión inválida'}, {status:401})
+  if (authErr || !user) return json({error:'Sesión inválida'}, {status:401})
 
   if (!GROQ_API_KEY && !OPENROUTER_API_KEY) {
-    return Response.json({error:'Ningún proveedor de IA configurado. Contacta al administrador.'}, {status:503})
+    return json({error:'Ningún proveedor de IA configurado. Contacta al administrador.'}, {status:503})
   }
 
   let body: {message?:string; history?:{role:string; content:string}[]}
-  try { body = await req.json() } catch { return Response.json({error:'Cuerpo inválido'}, {status:400}) }
+  try { body = await req.json() } catch { return json({error:'Cuerpo inválido'}, {status:400}) }
 
   const {message, history} = body
-  if (!message?.trim()) return Response.json({error:'Mensaje vacío'}, {status:400})
+  if (!message?.trim()) return json({error:'Mensaje vacío'}, {status:400})
 
   const today = new Date().toLocaleDateString('en-CA', {timeZone:'America/Puerto_Rico'})
 
@@ -488,11 +502,11 @@ INSTRUCCIONES:
       }
 
       if (!data) {
-        return Response.json({error:'No hay proveedores de IA disponibles. Verifica la configuración.'}, {status:503})
+        return json({error:'No hay proveedores de IA disponibles. Verifica la configuración.'}, {status:503})
       }
 
       if (data.error) {
-        return Response.json({error:`Error del modelo (${activeProvider}): ${data.error.message}`}, {status:500})
+        return json({error:`Error del modelo (${activeProvider}): ${data.error.message}`}, {status:500})
       }
 
       const choice = data.choices?.[0]
@@ -526,7 +540,7 @@ INSTRUCCIONES:
     }
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') {
-      return Response.json({error:'Tiempo de espera agotado. El modelo tardó demasiado. Intenta de nuevo.'}, {status:504})
+      return json({error:'Tiempo de espera agotado. El modelo tardó demasiado. Intenta de nuevo.'}, {status:504})
     }
     throw e
   } finally {
@@ -535,5 +549,5 @@ INSTRUCCIONES:
 
   if (!finalReply) finalReply = 'No pude completar la solicitud. Por favor intenta de nuevo.'
 
-  return Response.json({reply:finalReply, toolsUsed:[...new Set(toolsUsed)]})
+  return json({reply:finalReply, toolsUsed:[...new Set(toolsUsed)]})
 })
