@@ -217,10 +217,12 @@
   .app-sidebar { top: 16px; height: calc(100dvh - 32px); }
   .app-header { top: 16px; }
   .sidebar-note, .workspace-pill { border-color: rgb(var(--gray-300) / .5); background: rgb(var(--surface) / .3); }
+  .dark .sidebar-note { border-color: rgb(var(--glass-edge) / .14); background: rgb(0 157 255 / .06); }
   .sidebar-note { margin-top: auto; }
   .bottom-nav { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
   .mobile-nav-active { color: #009DFF; background: rgb(0 157 255 / .12); }
   .dark .mobile-nav-active { color: #4DC4FF; background: rgb(0 157 255 / .2); }
+  .sidebar-active { box-shadow: 0 4px 14px -4px rgb(0 157 255 / .5), 0 0 0 1px rgb(0 157 255 / .3); }
   .modal-backdrop { background: rgb(5 15 35 / .55); backdrop-filter: blur(8px); }
   .modal-panel { max-height: calc(100dvh - 24px); border: 1px solid rgb(var(--glass-edge) / .4); }
   .modal-heading { border-color: rgb(var(--gray-300) / .45); }
