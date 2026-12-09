@@ -1,12 +1,12 @@
 {
-  "name": "HVAC Maintenance Manager",
-  "short_name": "HVAC Manager",
-  "description": "Gestión de mantenimientos de aire acondicionado en Puerto Rico",
+  "name": "INNOVA AIR CONDITION",
+  "short_name": "INNOVA AIR",
+  "description": "Sistema de gestión de mantenimientos de aire acondicionado",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F0F5FC",
-  "theme_color": "#F0F5FC",
+  "background_color": "#081321",
+  "theme_color": "#0ea5e9",
   "icons": [
     {
       "src": "/icons/icon-192.png",
