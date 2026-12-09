@@ -12,10 +12,13 @@ import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { isSupabaseConfigured } from '@/lib/supabase'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 import { AiChat } from '@/components/AiChat'
+import { GlobalThemeSelect } from '@/components/GlobalThemeSelect'
 
 function ProtectedLayout() {
   return (
     <div className="app-shell flex min-h-screen">
+      {/* Always mounted — never inside a display:none container */}
+      <GlobalThemeSelect />
       <Sidebar />
       <main className="min-w-0 flex-1">
         <AppHeader />

@@ -65,17 +65,15 @@ describe('glass theme preferences', () => {
     act(() => media.dispatchEvent(new Event('change')))
   }
 
-  it('defaults to system and follows operating-system changes live', () => {
+  it('defaults to dark (INNOVA brand) and ignores operating-system changes', () => {
     mount()
-    expect(host.querySelector('output')?.textContent).toBe('system/light')
-    systemDark(true)
-    expect(host.querySelector('output')?.textContent).toBe('system/dark')
+    expect(host.querySelector('output')?.textContent).toBe('dark/dark')
     expect(document.documentElement).toHaveClass('dark')
     expect(document.documentElement.style.colorScheme).toBe('dark')
     expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#081321')
+    // OS preference changes do not override the dark default
     systemDark(false)
-    expect(document.documentElement).not.toHaveClass('dark')
-    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#EEF4FA')
+    expect(document.documentElement).toHaveClass('dark')
   })
 
   it.each(['light', 'dark'] as const)('restores an explicit %s preference without following the OS', preference => {
