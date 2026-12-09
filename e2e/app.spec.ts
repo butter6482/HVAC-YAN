@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 async function fixture(page: Page, loggedIn = true) {
   const userId = '11111111-1111-4111-8111-111111111111'
   const client = {id:'22222222-2222-4222-8222-222222222222',user_id:userId,full_name:'Cliente de prueba local',phone:'7875550000',email:null,address:null,equipment_count:2,maintenance_frequency_months:3,last_maintenance_date:'2026-09-07',next_maintenance_date:'2026-12-07',is_active:true,notes:null}
-  const record = {id:'33333333-3333-4333-8333-333333333333',client_id:client.id,due_date:'2026-12-07',status:'pending',scheduled_at:null as string|null,completed_at:null as string|null,price:125.5,duration_hours:1,google_event_id:'fixture-event',google_calendar_id:'fixture-calendar',client}
+  const record = {id:'33333333-3333-4333-8333-333333333333',client_id:client.id,due_date:'2026-12-07',status:'pending',scheduled_at:null as string|null,completed_at:null as string|null,price:125.5,duration_hours:1,google_event_id:'fixture-event',google_calendar_id:'fixture-calendar',google_sync_state:'synced',google_sync_error:null as string|null,google_synced_at:'2026-12-06T12:00:00Z',client}
   const settings = {id:'44444444-4444-4444-8444-444444444444',user_id:userId,business_name:'HVAC local',selected_calendar_id:'fixture-calendar',monthly_report_enabled:true,report_email:'local@example.test',timezone:'America/Puerto_Rico',reminder_days:[7,1]}
   const user = {id:userId,email:'local@example.test',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-01-01T00:00:00Z'}
   const token = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({sub:userId,exp:4102444800,aud:'authenticated',role:'authenticated'})).toString('base64url')}.fixture`
@@ -13,7 +13,30 @@ async function fixture(page: Page, loggedIn = true) {
   const googleWrites: {method:string;body:any}[] = []
   const dbWrites: {path:string;body:any}[] = []
   const violations: string[] = []
-  let failDb = false, failGoogle = false, failSettings = false
+  let failDb = false, failGoogle = false, failSettings = false, workerOffline = false
+  const job = {id:'66666666-6666-4666-8666-666666666666',maintenance_id:record.id,operation:'upsert',state:'synced',attempts:0,next_attempt_at:'2026-12-06T12:00:00Z',last_error:null as string|null,synced_at:'2026-12-06T12:00:00Z',updated_at:'2026-12-06T12:00:00Z'}
+  const queue = (operation='upsert') => {job.operation=operation;job.state='pending';record.google_sync_state='pending';job.maintenance_id=record.id}
+  const runWorker = (retry=false) => {
+    if (retry && job.state==='needs_attention') job.state='pending'
+    if (job.state==='pending') {
+      job.attempts++
+      if (!settings.selected_calendar_id || failGoogle) {
+        job.state=settings.selected_calendar_id ? 'pending' : 'needs_attention'
+        job.last_error=settings.selected_calendar_id ? 'Google no disponible. Se reintentar? autom?ticamente.' : 'Conecta Google y selecciona un calendario.'
+        record.google_sync_state=job.state;record.google_sync_error=job.last_error
+      } else {
+        const id=record.google_event_id ?? `hvac${record.id.replaceAll('-','')}`
+        const colorId=({pending:'5',scheduled:'1',completed:'2',cancelled:'4'} as Record<string,string>)[record.status]
+        const start=record.scheduled_at
+        const dateEnd=new Date(`${record.due_date}T00:00:00Z`);dateEnd.setUTCDate(dateEnd.getUTCDate()+1)
+        const bounds=start ? {start:{date:null,dateTime:start,timeZone:'America/Puerto_Rico'},end:{date:null,dateTime:new Date(Date.parse(start)+record.duration_hours*3600000).toISOString(),timeZone:'America/Puerto_Rico'}} : {start:{date:record.due_date,dateTime:null,timeZone:null},end:{date:dateEnd.toISOString().slice(0,10),dateTime:null,timeZone:null}}
+        googleWrites.push({method:job.operation==='delete' ? 'DELETE' : record.google_event_id ? 'PATCH' : 'POST',body:{id,colorId,...bounds,...(client.address ? {location:client.address} : {}),reminders:{useDefault:false,overrides:['completed','cancelled'].includes(record.status) ? [] : [{method:'email',minutes:10080},{method:'popup',minutes:10080}]}}})
+        if(job.operation!=='delete'){record.google_event_id=id;record.google_calendar_id=record.google_calendar_id ?? settings.selected_calendar_id}
+        job.state='synced';job.last_error=null;record.google_sync_state='synced';record.google_sync_error=null
+      }
+    }
+    return {processed:1,synced:job.state==='synced'?1:0,pending:job.state==='pending'?1:0,needs_attention:job.state==='needs_attention'?1:0}
+  }
   await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'))
   await page.addInitScript(({session,loggedIn}) => {
     if (!localStorage.getItem('hvac-theme')) localStorage.setItem('hvac-theme','light')
@@ -26,11 +49,7 @@ async function fixture(page: Page, loggedIn = true) {
     if (url.hostname === '127.0.0.1') return route.continue()
     if (method === 'OPTIONS') return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}})
     if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') return route.abort()
-    if (url.hostname === 'www.googleapis.com') {
-      if (method !== 'GET') googleWrites.push({method,body})
-      if (failGoogle) return json({error:{message:'Invalid start time.'}},400)
-      return json({id:body?.id ?? decodeURIComponent(url.pathname.split('/').at(-1) ?? 'fixture-event'),start:body?.start,end:body?.end})
-    }
+    if (url.hostname === 'www.googleapis.com') {violations.push('Browser wrote directly to Google');return route.abort()}
     if (url.hostname !== 'qa-fixtures.supabase.co') { violations.push(request.url()); return route.abort() }
     if (url.pathname.includes('/auth/v1/logout')) return json({})
     if (url.pathname.includes('/auth/v1/token')) return json(session)
@@ -39,28 +58,30 @@ async function fixture(page: Page, loggedIn = true) {
       if (url.searchParams.get('action') === 'calendars') return json({calendars:[{id:'fixture-calendar',summary:'Calendario local',primary:true}]})
       return json({access_token:'fixture-google-token',ok:true})
     }
+    if (url.pathname.includes('/functions/v1/calendar-outbox')) {if(workerOffline)return json({error:'offline'},503);return json(runWorker(Boolean(body?.retry)))}
+    if (url.pathname.endsWith('/calendar_sync_jobs')) {expect(url.searchParams.get('select')).not.toMatch(/payload|lease|locked|\*/);expect(url.searchParams.get('user_id')).toBe(`eq.${userId}`);return json([job])}
     if (url.pathname.includes('/functions/v1/calendar-sync')) return json({synced:1,missing:0})
-    if (url.pathname.endsWith('/rpc/complete_maintenance')) { dbWrites.push({path:url.pathname,body}); if(failDb) return json({message:'fixture write failed'},500); record.status='completed';record.completed_at='2026-12-06T12:00:00Z';return json(record) }
-    if (url.pathname.endsWith('/rpc/create_client_with_maintenance')) { dbWrites.push({path:url.pathname,body});Object.assign(client,body.p_client,{id:body.p_request_id});Object.assign(record,{id:'55555555-5555-4555-8555-555555555555',client_id:client.id,due_date:client.next_maintenance_date,status:'pending',google_event_id:null,google_calendar_id:null});return json({client,maintenance:record}) }
-    if (url.pathname.endsWith('/rpc/remove_client')) { dbWrites.push({path:url.pathname,body}); if(failDb) return json({message:'fixture removal failed'},500); client.is_active=false;return json(body.p_mode==='keep'?[]:[record]) }
+    if (url.pathname.endsWith('/rpc/complete_maintenance')) { dbWrites.push({path:url.pathname,body}); if(failDb) return json({message:'fixture write failed'},500); record.status='completed';record.completed_at='2026-12-06T12:00:00Z';queue();return json(record) }
+    if (url.pathname.endsWith('/rpc/create_client_with_maintenance')) { dbWrites.push({path:url.pathname,body});Object.assign(client,body.p_client,{id:body.p_request_id});Object.assign(record,{id:'55555555-5555-4555-8555-555555555555',client_id:client.id,due_date:client.next_maintenance_date,status:'pending',google_event_id:null,google_calendar_id:null});queue();return json({client,maintenance:record}) }
+    if (url.pathname.endsWith('/rpc/remove_client')) { dbWrites.push({path:url.pathname,body}); if(failDb) return json({message:'fixture removal failed'},500); client.is_active=false;if(body.p_mode!=='keep')queue('delete');return json(body.p_mode==='keep'?[]:[record]) }
     if (url.pathname.endsWith('/clients')) {
-      if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});Object.assign(client,body);return json(null)}
+      if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});Object.assign(client,body);queue();return json(null)}
       if (url.searchParams.get('is_active') === 'eq.true' && !client.is_active) return json([])
       return json([client])
     }
     if (url.pathname.endsWith('/settings')) {
-      if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});if(failSettings) return json({message:'fixture settings failure'},500); Object.assign(settings,body);return json(null)}
+      if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});if(failSettings) return json({message:'fixture settings failure'},500); Object.assign(settings,body);if(body.selected_calendar_id)queue();return json(null)}
       return json(settings)
     }
     if (url.pathname.endsWith('/maintenance_records')) {
-      if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});if(failDb) return json({message:'fixture write failed'},500);Object.assign(record,body);return json(null)}
+      if (method === 'PATCH') {dbWrites.push({path:url.pathname,body});if(failDb) return json({message:'fixture write failed'},500);Object.assign(record,body);queue();return json(null)}
       if(url.searchParams.get('client.is_active')==='eq.true' && !client.is_active) return json([])
       if (url.searchParams.get('status') === 'eq.pending' && record.status !== 'pending') return json([])
       return json([record])
     }
     violations.push(request.url()); return route.abort()
   })
-  return {record,settings,googleWrites,dbWrites,violations,setFailDb:(value:boolean)=>{failDb=value},setFailGoogle:(value:boolean)=>{failGoogle=value},setFailSettings:(value:boolean)=>{failSettings=value}}
+  return {record,settings,googleWrites,dbWrites,violations,job,queue,runWorker,setWorkerOffline:(value:boolean)=>{workerOffline=value},setFailDb:(value:boolean)=>{failDb=value},setFailGoogle:(value:boolean)=>{failGoogle=value},setFailSettings:(value:boolean)=>{failSettings=value}}
 }
 
 test('login renders without a session, including recovery', async ({page}) => {
@@ -107,7 +128,7 @@ test('search, edit, details and client removal',async({page})=>{
   expect(state.dbWrites.every(write=>write.path!== '/delete')).toBe(true)
 })
 
-test('cancellation failure restores the previous color and does not report success',async({page})=>{
+test('cancellation database failure keeps the previous state without sending Google changes',async({page})=>{
   const state = await fixture(page)
   await page.goto('/')
   await page.getByRole('button',{name:'Estado',exact:true}).click()
@@ -115,7 +136,7 @@ test('cancellation failure restores the previous color and does not report succe
   state.setFailDb(true)
   await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click()
   await expect(page.getByRole('alert')).toContainText('No se guardó')
-  expect(state.googleWrites.at(-1)?.body.colorId).toBe('5')
+  expect(state.googleWrites).toHaveLength(0)
   expect(state.record.status).toBe('pending')
   state.setFailDb(false)
   await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click()
@@ -185,23 +206,29 @@ test('confirm, reprogram, pending and completed update one linked Google event',
   expect(state.violations).toEqual([])
 })
 
-test('Google and database failures remain visible without false success', async ({page}) => {
-  const state = await fixture(page)
+test('offline Google never blocks a local save and badge waits for server acknowledgement',async({page})=>{
+  const state=await fixture(page)
+  state.setFailGoogle(true)
   await page.goto('/')
   await page.getByRole('button',{name:'Estado',exact:true}).click()
   await page.getByRole('button',{name:'Confirmado',exact:true}).click()
-  state.setFailGoogle(true)
+  state.setFailDb(true)
   await page.getByRole('button',{name:'Confirmar cita'}).click()
-  await expect(page.getByRole('alert')).toContainText('hora')
-  await expect(page.getByRole('dialog')).toBeVisible()
-  state.setFailGoogle(false);state.setFailDb(true)
-  await page.getByRole('button',{name:'Confirmar cita'}).click()
-  await expect(page.getByRole('alert')).toContainText('no se pudo guardar')
+  await expect(page.getByRole('alert')).toContainText('No se pudo guardar')
   expect(state.record.status).toBe('pending')
+  expect(state.googleWrites).toHaveLength(0)
   state.setFailDb(false)
   await page.getByRole('button',{name:'Confirmar cita'}).click()
   await expect(page.getByRole('dialog')).not.toBeVisible()
-  expect(state.googleWrites.every(write => write.method === 'PATCH')).toBe(true)
+  expect(state.record.status).toBe('scheduled')
+  await expect(page.getByText('Pendiente de enviar',{exact:true})).toBeVisible()
+  expect(state.record.google_event_id).toBe('fixture-event')
+  expect(state.googleWrites).toHaveLength(0)
+  state.setFailGoogle(false)
+  state.runWorker()
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await expect(page.getByText('Sincronizada',{exact:true})).toBeVisible()
+  expect(state.googleWrites[0].body.id).toBe('fixture-event')
 })
 
 test('optional address, exclusive date inputs, focus trap and escaped modal', async ({page}) => {
@@ -285,6 +312,8 @@ for (const [mode,label] of [['keep','Conservar todas las citas'],['future','Borr
     await dialog.getByRole('button',{name:'Eliminar cliente',exact:true}).click()
     await expect(dialog).not.toBeVisible()
     expect(payload).toEqual({p_client_id:state.record.client_id,p_mode:mode})
+    if(mode!=='keep') state.queue('delete')
+    state.runWorker()
     expect(state.googleWrites.filter(w=>w.method==='DELETE').length).toBe(mode==='keep'?0:1)
     expect(state.violations).toEqual([])
     if (mode==='keep' || mode==='past') {
@@ -311,7 +340,9 @@ test('removal cancellation, database failure and Google warning',async({page})=>
   state.setFailGoogle(true)
   await page.getByRole('dialog').getByRole('button',{name:'Eliminar cliente',exact:true}).click()
   await expect(page.getByRole('dialog')).not.toBeVisible()
-  await expect(page.getByRole('status')).toContainText('No se pudieron borrar 1 eventos')
+  await expect(page.getByRole('status')).toContainText('segundo plano')
+  expect(state.job.state).toBe('pending')
+  expect(state.job.operation).toBe('delete')
 })
 
 
@@ -319,6 +350,7 @@ test('weekly email and phone reminders follow creation, scheduling and cancellat
   const state=await fixture(page)
   const weekly={useDefault:false,overrides:[{method:'email',minutes:10080},{method:'popup',minutes:10080}]}
   state.record.google_event_id=null as any
+  state.queue();state.runWorker()
   await page.goto('/')
   await expect.poll(()=>state.googleWrites.filter(w=>w.method==='POST').length).toBe(1)
   expect(state.googleWrites.find(w=>w.method==='POST')?.body.reminders).toEqual(weekly)
@@ -342,6 +374,7 @@ async function futurePending(page:Page) {
   state.record.due_date='2027-06-07'
   state.record.google_event_id=null as any
   state.record.google_calendar_id=null as any
+  state.queue()
   await page.route('**/rest/v1/maintenance_records?**',route=>{
     const url=new URL(route.request().url())
     if(route.request().method()==='GET' && url.searchParams.has('or')) return route.fulfill({json:[]})
@@ -352,6 +385,7 @@ async function futurePending(page:Page) {
 
 test('future pending visit becomes yellow without opening its month or confirming it',async({page})=>{
   const state=await futurePending(page)
+  state.runWorker()
   await page.goto('/')
   await expect.poll(()=>state.googleWrites.filter(w=>w.method==='POST').length).toBe(1)
   const created=state.googleWrites.find(w=>w.method==='POST')!
@@ -365,10 +399,12 @@ test('future pending visit becomes yellow without opening its month or confirmin
   expect(state.googleWrites.filter(w=>w.method==='POST')).toHaveLength(1)
 })
 
-test('verifying a saved Google connection recovers future yellow visits',async({page})=>{
+test('verifying a saved connection leaves future delivery to the durable worker',async({page})=>{
   const state=await futurePending(page)
   await page.goto('/config')
   await page.getByRole('button',{name:'Verificar / elegir calendario'}).click()
+  expect(state.googleWrites).toHaveLength(0)
+  state.runWorker()
   await expect.poll(()=>state.googleWrites.length).toBe(1)
   expect(state.googleWrites[0].body.colorId).toBe('5')
   expect(state.record.status).toBe('pending')
@@ -414,22 +450,23 @@ test('creation is yellow immediately, then confirmation updates that same event 
   expect(state.record.status).toBe('scheduled')
 })
 
-test('a failed future yellow sync can be retried without confirming the visit',async({page})=>{
-  const state=await futurePending(page)
-  state.setFailGoogle(true)
-  await page.goto('/')
-  await expect(page.getByRole('alert')).toBeVisible()
-  expect(state.record.google_event_id).toBeNull()
-  expect(state.record.status).toBe('pending')
-  state.setFailGoogle(false)
-  await page.getByRole('button',{name:'Reintentar sincronización'}).click()
-  await expect(page.getByRole('alert')).not.toBeVisible()
-  await expect.poll(()=>state.record.google_event_id).not.toBeNull()
-  expect(state.googleWrites.every(write=>write.body.colorId==='5')).toBe(true)
-  expect(state.record.status).toBe('pending')
+test('manual retry recovers attention jobs including deleted appointments',async({page})=>{
+  const state=await fixture(page)
+  state.settings.selected_calendar_id=null as any
+  state.queue('delete');state.runWorker()
+  await page.goto('/config')
+  await expect(page.getByText('Borrado de cita',{exact:false})).toContainText('Necesita atenci?n')
+  await expect(page.getByText('Conecta Google y selecciona un calendario.')).toBeVisible()
+  state.settings.selected_calendar_id='fixture-calendar'
+  await page.getByRole('button',{name:'Reintentar env?os a Google'}).click()
+  await expect(page.getByRole('status')).toContainText('1 sincronizadas')
+  expect(state.googleWrites[0].method).toBe('DELETE')
+  expect(state.googleWrites[0].body.id).toBe('fixture-event')
+  expect(state.job.state).toBe('synced')
+  expect(state.violations).toEqual([])
 })
 
-test('creation with no selected calendar warns rather than silently losing yellow sync',async({page})=>{
+test('creation without Google still saves and surfaces attention in settings',async({page})=>{
   const state=await fixture(page)
   state.settings.selected_calendar_id=null as any
   await page.goto('/clientes')
@@ -447,6 +484,7 @@ test('creation with no selected calendar warns rather than silently losing yello
 test('retained pending appointments still synchronize for an inactive client',async({page})=>{
   const state=await futurePending(page)
   state.record.client.is_active=false
+  state.runWorker()
   await page.goto('/')
   await expect.poll(()=>state.googleWrites.length).toBe(1)
   expect(state.googleWrites[0].body.colorId).toBe('5')

@@ -2,10 +2,9 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Client, ClientFormData, ClientUpdate, MaintenanceRecord } from '@/types'
 import { calcNextMaintenanceDate } from '@/utils/maintenance'
-import { ensurePendingEvent, updateCalendarEvent, updateAllDayCalendarEvent, deleteCalendarEvent } from '@/services/calendarService'
+import { nudgeCalendarOutbox } from '@/services/calendarService'
 import { optionalAddress, validPrice } from '@/utils/clients'
-import { addDurationToDateTime, puertoRicoInput } from '@/utils/calendar'
-import { GCAL_COLOR_BY_STATUS } from '@/types'
+import { puertoRicoInput } from '@/utils/calendar'
 
 export type ClientRemovalMode = 'keep' | 'future' | 'past' | 'all'
 
@@ -36,23 +35,9 @@ export function useClients(includeInactive = false) {
     })
     if (err || !data?.client || !data?.maintenance) return {error:err?.message ?? 'No se pudo registrar el cliente.',data:null}
     const client = data.client as Client
-    const maintenance = data.maintenance as MaintenanceRecord
-    let warning: string | undefined
-    try {
-      const {data:settings,error:settingsError} = await supabase.from('settings').select('selected_calendar_id').single()
-      if (settingsError) warning='Cliente guardado. No se pudo consultar el calendario; reintenta desde Inicio.'
-      else if (settings?.selected_calendar_id) {
-        const event = await ensurePendingEvent({...maintenance,client},settings.selected_calendar_id)
-        if (!event.eventId) warning=`Cliente guardado. ${event.error}`
-        else {
-          const {error:linkError} = await supabase.from('maintenance_records').update({google_event_id:event.eventId,google_calendar_id:settings.selected_calendar_id}).eq('id',maintenance.id)
-          if (linkError) warning='Cliente guardado. El evento está en Google; reintenta sincronizar desde Inicio para guardar su enlace.'
-        }
-      }
-      else warning='Cliente guardado. Su cita sigue pendiente, pero aún no aparece en Google: conecta y elige un calendario en Configuración para sincronizarla en amarillo.'
-    } catch { warning='Cliente guardado. No se pudo sincronizar con Google Calendar; reintenta desde Inicio.' }
+    nudgeCalendarOutbox()
     await fetchClients()
-    return {error:null,data:client,warning}
+    return {error:null,data:client}
   },[fetchClients])
 
   const updateClient = useCallback(async (id:string,input:ClientUpdate) => {
@@ -70,36 +55,21 @@ export function useClients(includeInactive = false) {
       if (pendingError) { await fetchClients(); return {error:null,warning:'Cliente guardado. No se pudo consultar su mantenimiento para actualizar el calendario.'} }
       for (const record of (pending ?? []) as MaintenanceRecord[]) {
         const start = record.scheduled_at ? `${fields.next_maintenance_date}T${puertoRicoInput(record.scheduled_at).slice(11)}` : null
-        if (record.google_event_id && record.google_calendar_id) {
-          const ok=start ? (await updateCalendarEvent({calendarId:record.google_calendar_id,eventId:record.google_event_id,
-            title:`Mantenimiento - ${fields.full_name ?? current?.full_name ?? ''}`,description:'Mantenimiento de aire acondicionado',
-            location:fields.address === undefined ? current?.address : fields.address,startDateTime:start,endDateTime:addDurationToDateTime(start,record.duration_hours ?? 1),colorId:GCAL_COLOR_BY_STATUS.pending})).ok
-            : await updateAllDayCalendarEvent(record.google_calendar_id,record.google_event_id,fields.next_maintenance_date,{
-              title:`Mantenimiento - ${fields.full_name ?? current?.full_name ?? ''}`,description:'Mantenimiento de aire acondicionado',
-              location:fields.address === undefined ? current?.address : fields.address,colorId:GCAL_COLOR_BY_STATUS.pending,
-            })
-          if (!ok) warning='El cliente se guardó, pero Google Calendar no pudo actualizarse. Revisa la conexión y reintenta.'
-        }
         const {error:recordError}=await supabase.from('maintenance_records').update({due_date:fields.next_maintenance_date,...(start ? {scheduled_at:`${start}-04:00`} : {})}).eq('id',record.id)
         if (recordError) warning='El cliente se guardó, pero no se pudo actualizar su mantenimiento.'
       }
     }
+    nudgeCalendarOutbox()
     await fetchClients()
     return {error:null,warning}
   },[clients,fetchClients])
 
   const removeClient=useCallback(async(id:string,mode:ClientRemovalMode)=>{
-    const {data,error}=await supabase.rpc('remove_client',{p_client_id:id,p_mode:mode})
+    const {error}=await supabase.rpc('remove_client',{p_client_id:id,p_mode:mode})
     if (error) return {error:error.message}
-    let failed=0
-    for (const event of (data ?? []) as Pick<MaintenanceRecord,'google_calendar_id'|'google_event_id'>[]) {
-      if (!event.google_calendar_id || !event.google_event_id) continue
-      try {
-        if (!await deleteCalendarEvent(event.google_calendar_id,event.google_event_id)) failed++
-      } catch { failed++ }
-    }
+    nudgeCalendarOutbox()
     await fetchClients()
-    return {error:null,warning:failed ? `Cliente eliminado de la lista. No se pudieron borrar ${failed} eventos de Google Calendar; elimínalos allí manualmente.` : undefined}
+    return {error:null}
   },[fetchClients])
   return {clients,loading,error,createClient,updateClient,removeClient,refreshClients:fetchClients}
 }

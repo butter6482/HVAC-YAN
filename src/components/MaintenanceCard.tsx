@@ -1,3 +1,4 @@
+import { GoogleSyncBadge } from '@/components/GoogleSyncBadge'
 import { Phone, MessageCircle, Calendar, Wrench, ChevronDown } from 'lucide-react'
 import type { MaintenanceWithClient, MaintenanceStatus } from '@/types'
 import { STATUS_LABELS } from '@/types'
@@ -46,6 +47,8 @@ export function MaintenanceCard({ record, onStatusChange }: Props) {
         </div>
         <StatusBadge status={record.status} overdue={overdue} />
       </div>
+
+      <GoogleSyncBadge record={record} />
 
       {/* Row 2: datos */}
       <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600">

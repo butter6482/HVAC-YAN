@@ -8,7 +8,7 @@ import type {
 } from '@/types'
 import { toGoogleCalendarDateTime, puertoRicoInput } from '@/utils/calendar'
 import { completedRevenue } from '@/utils/clients'
-import { ensurePendingEvent } from '@/services/calendarService'
+import { nudgeCalendarOutbox } from '@/services/calendarService'
 import { puertoRicoDate } from '../../supabase/functions/_shared/report'
 
 // ─────────────────────────────────────────
@@ -19,9 +19,8 @@ export function useMaintenanceByMonth(year: number, month: number, includeInacti
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const fetch = useCallback(async () => {
-    setLoading(true)
-    setError(null)
+  const fetch = useCallback(async (quiet = false) => {
+    if (!quiet) { setLoading(true); setError(null) }
 
     // Rango del mes
     const from = `${year}-${String(month).padStart(2, '0')}-01`
@@ -38,14 +37,21 @@ export function useMaintenanceByMonth(year: number, month: number, includeInacti
       .order('due_date')
 
     if (err) {
-      setError(err.message)
+      if (!quiet) setError(err.message)
     } else {
       setRecords((data ?? []).filter(record => includeInactive || record.status === 'completed' || record.client?.is_active) as MaintenanceWithClient[])
     }
     setLoading(false)
   }, [year, month, includeInactive])
 
-  useEffect(() => { fetch() }, [fetch])
+  useEffect(() => { void fetch() }, [fetch])
+  const pending = records.some(record => record.google_sync_state !== 'synced' && record.google_sync_state !== 'needs_attention')
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState !== 'hidden') void fetch(true) }
+    window.addEventListener('focus', refresh)
+    const timer = pending ? window.setInterval(refresh, 10000) : undefined
+    return () => { window.removeEventListener('focus', refresh); if (timer) clearInterval(timer) }
+  }, [fetch, pending])
 
   return { records, loading, error, refresh: fetch }
 }
@@ -57,19 +63,21 @@ export function useClientMaintenance(clientId: string | null) {
   const [records, setRecords] = useState<MaintenanceRecord[]>([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  const fetch = useCallback(async (quiet = false) => {
     if (!clientId) { setLoading(false); return }
-
-    supabase
-      .from('maintenance_records')
-      .select('*')
-      .eq('client_id', clientId)
-      .order('due_date', { ascending: false })
-      .then(({ data }) => {
-        setRecords(data ?? [])
-        setLoading(false)
-      })
+    if (!quiet) setLoading(true)
+    const {data,error} = await supabase.from('maintenance_records').select('*').eq('client_id',clientId).order('due_date',{ascending:false})
+    if (!error) setRecords(data ?? [])
+    setLoading(false)
   }, [clientId])
+  useEffect(() => { void fetch() }, [fetch])
+  const pending = records.some(record => record.google_sync_state !== 'synced' && record.google_sync_state !== 'needs_attention')
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState !== 'hidden') void fetch(true) }
+    window.addEventListener('focus',refresh)
+    const timer = pending ? window.setInterval(refresh,10000) : undefined
+    return () => { window.removeEventListener('focus',refresh); if (timer) clearInterval(timer) }
+  }, [fetch,pending])
 
   return { records, loading }
 }
@@ -85,27 +93,12 @@ export function useMaintenanceActions() {
   ): Promise<{ error: string | null; warning?: string }> => {
     if (newStatus === 'completed') {
       // Usar la función SQL atómica para completar
-      const { data: completed, error } = await supabase.rpc('complete_maintenance', {
+      const { error } = await supabase.rpc('complete_maintenance', {
         p_record_id: id,
         p_completed_at: new Date().toISOString(),
       })
       if (error) return {error:error.message}
-      const completedRecord = Array.isArray(completed) ? completed[0] : completed
-      // Synchronize the next visit now, even if it falls in a future month.
-      try {
-        const {data:settings,error:settingsError} = await supabase.from('settings').select('selected_calendar_id').single()
-        if (settingsError) throw settingsError
-        if (settings?.selected_calendar_id && completedRecord?.client_id) {
-          const {data:pending,error:readError} = await supabase.from('maintenance_records').select('*,client:clients(full_name,phone,address,equipment_count)').eq('client_id',completedRecord.client_id).eq('status','pending').is('google_event_id',null)
-          if (readError) throw readError
-          for (const record of pending ?? []) {
-            const event = await ensurePendingEvent(record as MaintenanceWithClient, settings.selected_calendar_id)
-            if (!event.eventId) throw new Error(event.error)
-            const {error:linkError} = await supabase.from('maintenance_records').update({google_event_id:event.eventId,google_calendar_id:settings.selected_calendar_id}).eq('id',record.id)
-            if (linkError) throw linkError
-          }
-        }
-      } catch { return {error:null,warning:'Servicio completado. No se pudo sincronizar la próxima visita con Google; reintenta desde Inicio.'} }
+      nudgeCalendarOutbox()
       return {error:null}
     }
 
@@ -115,14 +108,13 @@ export function useMaintenanceActions() {
       .update(update)
       .eq('id', id)
 
+    if (!error) nudgeCalendarOutbox()
     return { error: error?.message ?? null }
   }, [])
 
   const scheduleRecord = useCallback(async (
     id: string,
     scheduledAt: string,
-    googleEventId?: string,
-    googleCalendarId?: string,
     price?: number | null,
     durationHours = 1,
   ): Promise<{ error: string | null }> => {
@@ -133,24 +125,11 @@ export function useMaintenanceActions() {
         scheduled_at: toGoogleCalendarDateTime(scheduledAt),
         due_date: puertoRicoInput(scheduledAt).slice(0, 10),
         duration_hours: durationHours,
-        google_event_id: googleEventId ?? null,
-        google_calendar_id: googleCalendarId ?? null,
         ...(price !== undefined ? { price } : {}),
       })
       .eq('id', id)
 
-    return { error: error?.message ?? null }
-  }, [])
-
-  const linkCalendarEvent = useCallback(async (
-    id: string,
-    googleEventId: string,
-    googleCalendarId: string,
-  ): Promise<{ error: string | null }> => {
-    const { error } = await supabase.from('maintenance_records').update({
-      google_event_id: googleEventId,
-      google_calendar_id: googleCalendarId,
-    }).eq('id', id)
+    if (!error) nudgeCalendarOutbox()
     return { error: error?.message ?? null }
   }, [])
 
@@ -166,6 +145,7 @@ export function useMaintenanceActions() {
       })
       .eq('id', id)
 
+    if (!error) nudgeCalendarOutbox()
     return { error: error?.message ?? null }
   }, [])
 
@@ -178,10 +158,11 @@ export function useMaintenanceActions() {
       .from('maintenance_records')
       .insert({ client_id: clientId, due_date: newDueDate, status: 'pending' })
 
+    if (!error) nudgeCalendarOutbox()
     return { error: error?.message ?? null }
   }, [])
 
-  return { updateStatus, scheduleRecord, linkCalendarEvent, cancelRecord, rescheduleRecord }
+  return { updateStatus, scheduleRecord, cancelRecord, rescheduleRecord }
 }
 
 // ─────────────────────────────────────────
