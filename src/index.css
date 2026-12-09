@@ -204,6 +204,12 @@
   .modal-backdrop { background: rgb(5 15 35 / .55); backdrop-filter: blur(8px); }
   .modal-panel { max-height: calc(100dvh - 24px); border: 1px solid rgb(var(--glass-edge) / .4); }
   .modal-heading { border-color: rgb(var(--gray-300) / .45); }
+  .glass-notice {
+    background: rgb(var(--glass-tint) / .85);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    border: 1px solid rgb(var(--glass-edge) / .5);
+  }
   .input, input:not([type='radio']):not([type='checkbox']), select, textarea {
     background: rgb(var(--surface) / .64);
     border-color: rgb(var(--gray-300) / .75);
