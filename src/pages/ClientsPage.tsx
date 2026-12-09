@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Search, Plus, Phone, MessageCircle, ChevronRight, UserX } from 'lucide-react'
 import { useClients, type ClientRemovalMode } from '@/hooks/useClients'
+import { useSettings } from '@/hooks/useSettings'
 import { ClientForm } from '@/components/ClientForm'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import type { Client, ClientFormData } from '@/types'
@@ -11,6 +12,7 @@ import { Modal } from '@/components/Modal'
 
 export function ClientsPage() {
   const { clients, loading, error, createClient, updateClient, removeClient } = useClients(false)
+  const { settings } = useSettings()
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editClient, setEditClient] = useState<Client | null>(null)
@@ -42,7 +44,10 @@ export function ClientsPage() {
 
   async function handleCreate(data: ClientFormData) {
     const result = await createClient(data)
-    setNotice(result.error ? null : 'Cliente guardado. Su cita se enviar? a Google en segundo plano.')
+    setNotice(result.error ? null : settings?.selected_calendar_id
+      ? 'Cliente guardado. Su cita se enviará a Google en segundo plano.'
+      : 'Cliente guardado. La cita aún no aparece en Google; conecta un calendario en Configuración.'
+    )
     if (!result.error) setShowForm(false)
     return result
   }
@@ -66,7 +71,7 @@ export function ClientsPage() {
     try {
       const result=await removeClient(confirmDeactivate.id,removalMode)
       if (result.error) setRemovalError(result.error)
-      else { setNotice('Cliente eliminado de la lista. Los cambios de calendario se enviar?n en segundo plano.'); setConfirmDeactivate(null) }
+      else { setNotice('Cliente eliminado de la lista. Los cambios de calendario se enviarán en segundo plano.'); setConfirmDeactivate(null) }
     } catch { setRemovalError('No se pudo completar el borrado. Revisa la conexión e inténtalo de nuevo.') }
     finally { setRemoving(false) }
   }

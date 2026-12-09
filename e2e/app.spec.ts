@@ -22,7 +22,7 @@ async function fixture(page: Page, loggedIn = true) {
       job.attempts++
       if (!settings.selected_calendar_id || failGoogle) {
         job.state=settings.selected_calendar_id ? 'pending' : 'needs_attention'
-        job.last_error=settings.selected_calendar_id ? 'Google no disponible. Se reintentar? autom?ticamente.' : 'Conecta Google y selecciona un calendario.'
+        job.last_error=settings.selected_calendar_id ? 'Google no disponible. Se reintentará automáticamente.' : 'Conecta Google y selecciona un calendario.'
         record.google_sync_state=job.state;record.google_sync_error=job.last_error
       } else {
         const id=record.google_event_id ?? `hvac${record.id.replaceAll('-','')}`
@@ -455,10 +455,10 @@ test('manual retry recovers attention jobs including deleted appointments',async
   state.settings.selected_calendar_id=null as any
   state.queue('delete');state.runWorker()
   await page.goto('/config')
-  await expect(page.getByText('Borrado de cita',{exact:false})).toContainText('Necesita atenci?n')
+  await expect(page.getByText('Borrado de cita',{exact:false})).toContainText('Necesita atención')
   await expect(page.getByText('Conecta Google y selecciona un calendario.')).toBeVisible()
   state.settings.selected_calendar_id='fixture-calendar'
-  await page.getByRole('button',{name:'Reintentar env?os a Google'}).click()
+  await page.getByRole('button',{name:'Reintentar envíos a Google'}).click()
   await expect(page.getByRole('status')).toContainText('1 sincronizadas')
   expect(state.googleWrites[0].method).toBe('DELETE')
   expect(state.googleWrites[0].body.id).toBe('fixture-event')

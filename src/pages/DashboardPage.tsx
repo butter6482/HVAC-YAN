@@ -36,7 +36,7 @@ export function DashboardPage() {
   async function handleScheduleConfirm(scheduledAt: string, durationHours: number, price: number | null) {
     if (!scheduleTarget) return
     const { error } = await actions.scheduleRecord(scheduleTarget.id, scheduledAt, price, durationHours)
-    if (error) throw new Error('No se pudo guardar la cita. Int?ntalo de nuevo.')
+    if (error) throw new Error('No se pudo guardar la cita. Inténtalo de nuevo.')
     setScheduleTarget(null)
     refresh()
   }

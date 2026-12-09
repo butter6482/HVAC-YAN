@@ -178,7 +178,7 @@ export interface CalendarOutboxResult { processed: number; synced: number; pendi
 
 export async function processCalendarOutbox(retry = false): Promise<CalendarOutboxResult> {
   const res = await fetch(`${EDGE_BASE}/calendar-outbox`, {method:'POST',headers:await authHeaders(),body:JSON.stringify({retry})})
-  if (!res.ok) throw new Error('No se pudo consultar la sincronizaci?n. Tus cambios siguen guardados; se reintentar? autom?ticamente.')
+  if (!res.ok) throw new Error('No se pudo consultar la sincronización. Tus cambios siguen guardados; se reintentará automáticamente.')
   return res.json()
 }
 
