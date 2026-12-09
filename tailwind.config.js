@@ -24,10 +24,10 @@ export default {
           100: 'rgb(var(--primary-muted) / <alpha-value>)',
           200: 'rgb(var(--primary-border) / <alpha-value>)',
           500: '#009DFF',
-          600: '#0088E0',
-          700: '#0070C0',
-          800: '#00538A',
-          900: '#00375C',
+          600: '#0070C0',
+          700: '#005A9E',
+          800: '#00437A',
+          900: '#002D55',
         },
         // Status colors
         status: {

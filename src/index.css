@@ -84,7 +84,7 @@
     backdrop-filter: blur(18px);
   }
   .brand-mark, .sidebar-active {
-    background: linear-gradient(135deg, #009DFF 0%, #0070C0 100%);
+    background: linear-gradient(135deg, #009DFF 0%, #005A9E 100%);
     box-shadow: 0 6px 18px -9px rgb(0 157 255 / 0.65);
   }
   .theme-toggle:hover { box-shadow: 0 0 0 3px rgb(6 182 212 / 0.12); }
@@ -278,7 +278,7 @@ button, a, .innova-fab { -webkit-touch-callout: none; -webkit-user-select: none;
 /* ── INNOVA AI Chat ─────────────────────────────────────────────────── */
 @layer components {
   .innova-fab {
-    background: linear-gradient(135deg, #009DFF 0%, #0070C0 100%);
+    background: linear-gradient(135deg, #009DFF 0%, #005A9E 100%);
     box-shadow: 0 8px 24px -8px rgb(0 157 255 / .65);
   }
   .innova-fab:hover { box-shadow: 0 12px 28px -6px rgb(0 157 255 / .8); }
@@ -314,7 +314,7 @@ button, a, .innova-fab { -webkit-touch-callout: none; -webkit-user-select: none;
   .innova-suggestion:hover { background: rgb(0 157 255 / .08); border-color: rgb(0 157 255 / .3); }
 
   .innova-user-bubble {
-    background: linear-gradient(135deg, #0070C0, #009DFF);
+    background: linear-gradient(135deg, #005A9E, #009DFF);
   }
 
   .innova-ai-bubble {
@@ -338,7 +338,7 @@ button, a, .innova-fab { -webkit-touch-callout: none; -webkit-user-select: none;
   .innova-chat-input:focus { border-color: #009DFF; box-shadow: 0 0 0 3px rgb(0 157 255 / .15); }
 
   .innova-send-btn {
-    background: linear-gradient(135deg, #009DFF, #0070C0);
+    background: linear-gradient(135deg, #009DFF, #005A9E);
     color: white;
   }
   .innova-send-btn:not(:disabled):hover { opacity: .9; }
