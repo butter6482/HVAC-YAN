@@ -1,0 +1,23 @@
+{
+  "swarms": {
+    "swarm-1796522028494-b2rtjs": {
+      "swarmId": "swarm-1796522028494-b2rtjs",
+      "topology": "hierarchical",
+      "maxAgents": 8,
+      "status": "running",
+      "agents": [],
+      "tasks": [],
+      "config": {
+        "topology": "hierarchical",
+        "maxAgents": 8,
+        "strategy": "specialized",
+        "communicationProtocol": "message-bus",
+        "autoScaling": true,
+        "consensusMechanism": "majority"
+      },
+      "createdAt": "2026-12-06T01:53:48.494Z",
+      "updatedAt": "2026-12-06T01:53:48.494Z"
+    }
+  },
+  "version": "3.0.0"
+}

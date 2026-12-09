@@ -1,0 +1,148 @@
+{
+  "tasks": {
+    "task-1796522032191-o17hwp": {
+      "taskId": "task-1796522032191-o17hwp",
+      "type": "feature",
+      "description": "Fase 1: Configuración inicial — package.json, vite.config.ts, tailwind.config.js, tsconfig.json, .env.example, .gitignore, migraciones SQL de Supabase (clients, maintenance_records, settings, google_credentials, execution_logs), RLS policies",
+      "priority": "critical",
+      "status": "completed",
+      "progress": 100,
+      "assignedTo": [],
+      "tags": [
+        "fase-1",
+        "setup",
+        "db"
+      ],
+      "createdAt": "2026-12-06T01:53:52.191Z",
+      "startedAt": "2026-12-06T01:54:12.264Z",
+      "completedAt": "2026-12-06T01:56:26.638Z",
+      "swarmId": "swarm-1796522028494-b2rtjs"
+    },
+    "task-1796522034011-puoglt": {
+      "taskId": "task-1796522034011-puoglt",
+      "type": "feature",
+      "description": "Fase 2: Autenticación y Clientes — supabase client, tipos TS, useAuth hook, LoginPage, ProtectedRoute, ClientsPage (CRUD), ClientForm, ClientDetailPage",
+      "priority": "critical",
+      "status": "in_progress",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [
+        "fase-2",
+        "auth",
+        "clients"
+      ],
+      "createdAt": "2026-12-06T01:53:54.011Z",
+      "startedAt": "2026-12-06T01:56:27.078Z",
+      "completedAt": null,
+      "swarmId": "swarm-1796522028494-b2rtjs"
+    },
+    "task-1796522036243-an9fvj": {
+      "taskId": "task-1796522036243-an9fvj",
+      "type": "feature",
+      "description": "Fase 3: Motor de mantenimientos — utils/maintenance.ts (calcNextDate, addMonthsToDate), useMaintenanceRecords hook, MaintenanceCard, StatusBadge, ScheduleModal, MaintenanceStatusModal, tests de cálculo de fechas con Vitest",
+      "priority": "critical",
+      "status": "pending",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [
+        "fase-3",
+        "maintenance-engine"
+      ],
+      "createdAt": "2026-12-06T01:53:56.243Z",
+      "startedAt": null,
+      "completedAt": null,
+      "swarmId": "swarm-1796522028494-b2rtjs"
+    },
+    "task-1796522037900-70pcie": {
+      "taskId": "task-1796522037900-70pcie",
+      "type": "feature",
+      "description": "Fase 4: Dashboard y Reportes — DashboardPage con stats cards, barra de progreso, lista de próximos mantenimientos; ReportsPage con filtros por mes/año/estado, impresión PDF",
+      "priority": "high",
+      "status": "pending",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [
+        "fase-4",
+        "dashboard",
+        "reports"
+      ],
+      "createdAt": "2026-12-06T01:53:57.900Z",
+      "startedAt": null,
+      "completedAt": null,
+      "swarmId": "swarm-1796522028494-b2rtjs"
+    },
+    "task-1796522040017-spz70v": {
+      "taskId": "task-1796522040017-spz70v",
+      "type": "feature",
+      "description": "Fase 5: Google Calendar — Edge Function google-auth (OAuth exchange + refresh), services/calendarService.ts, SettingsPage sección Calendar, ScheduleModal creación/actualización de eventos, sincronización manual",
+      "priority": "high",
+      "status": "pending",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [
+        "fase-5",
+        "google-calendar"
+      ],
+      "createdAt": "2026-12-06T01:54:00.018Z",
+      "startedAt": null,
+      "completedAt": null,
+      "swarmId": "swarm-1796522028494-b2rtjs"
+    },
+    "task-1796522042570-gws0am": {
+      "taskId": "task-1796522042570-gws0am",
+      "type": "feature",
+      "description": "Fase 6: Automatizaciones — Edge Functions: daily-check (mantenimientos vencidos/faltantes), monthly-report (cron 1ro del mes 7am PR), calendar-sync (sync periódico); Supabase Cron config; notificaciones email via Resend free tier",
+      "priority": "high",
+      "status": "pending",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [
+        "fase-6",
+        "automation",
+        "cron"
+      ],
+      "createdAt": "2026-12-06T01:54:02.570Z",
+      "startedAt": null,
+      "completedAt": null,
+      "swarmId": "swarm-1796522028494-b2rtjs"
+    },
+    "task-1796522044522-1avivu": {
+      "taskId": "task-1796522044522-1avivu",
+      "type": "feature",
+      "description": "Fase 7: PWA, seguridad y testing — manifest.json, service worker, iconos; tests Vitest para maintenance utils, auth, state changes, duplicados; revisión RLS y validaciones",
+      "priority": "high",
+      "status": "pending",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [
+        "fase-7",
+        "pwa",
+        "security",
+        "testing"
+      ],
+      "createdAt": "2026-12-06T01:54:04.522Z",
+      "startedAt": null,
+      "completedAt": null,
+      "swarmId": "swarm-1796522028494-b2rtjs"
+    },
+    "task-1796522045995-45tvih": {
+      "taskId": "task-1796522045995-45tvih",
+      "type": "feature",
+      "description": "Fase 8: Deployment y documentación — README.md completo con instrucciones Supabase, Cloudflare Pages, Google Cloud Console, OAuth, variables de entorno, limitaciones free tier",
+      "priority": "normal",
+      "status": "pending",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [
+        "fase-8",
+        "deployment",
+        "docs"
+      ],
+      "createdAt": "2026-12-06T01:54:05.995Z",
+      "startedAt": null,
+      "completedAt": null,
+      "swarmId": "swarm-1796522028494-b2rtjs"
+    }
+  },
+  "version": "3.0.0"
+}
