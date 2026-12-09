@@ -49,7 +49,7 @@ export function SettingsPage() {
   if (!settings) return <div className="p-6"><p role="alert">{loadError || 'No se pudo cargar la configuración.'}</p><button onClick={() => void refresh()} className="text-primary-600 underline">Reintentar</button></div>
   const value = <K extends keyof SettingsUpdate>(field: K) => field in form ? form[field] : settings[field]
   return <div className="page-content mx-auto max-w-3xl space-y-6 p-4 pb-28 sm:p-8">
-    <div><p className="text-xs font-semibold uppercase tracking-widest text-secondary">A tu manera</p><h1 className="mt-2 text-3xl font-extrabold text-gray-900">Configuración</h1></div>
+    <div><p className="text-xs font-semibold uppercase tracking-widest text-secondary">A tu manera</p><h1 className="mt-2 text-3xl font-extrabold text-gray-900 dark:text-white">Configuración</h1></div>
     {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
     {message && <p role="status" className="rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm text-gray-700">{message}</p>}
     <form onSubmit={event => { event.preventDefault(); void run(async () => {
@@ -58,22 +58,22 @@ export function SettingsPage() {
       setForm({}); return 'Cambios guardados.'
     }) }} className="space-y-6">
       <Section title="Negocio" Icon={Building2}>
-        <label className="block text-sm font-medium text-gray-700">Nombre del negocio<input required maxLength={200} className="input mt-2" value={String(value('business_name') ?? '')} onChange={e => setForm(prev => ({...prev,business_name:e.target.value}))} /></label>
-        <label className="block text-sm font-medium text-gray-700">Correo para reportes<input type="email" className="input mt-2" value={String(value('report_email') ?? '')} onChange={e => setForm(prev => ({...prev,report_email:e.target.value || null}))} placeholder="tu@correo.com" /></label>
-        <label className="flex min-h-11 items-center gap-3 text-sm text-gray-700"><input type="checkbox" checked={Boolean(value('monthly_report_enabled'))} onChange={e => setForm(prev => ({...prev,monthly_report_enabled:e.target.checked}))} />Recibir el resumen del mes anterior por correo</label>
-        <p className="text-xs leading-relaxed text-gray-500">Programado para el día 1 a las 7 a. m. de Puerto Rico. El envío requiere que el administrador configure el proveedor de correo.</p>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Nombre del negocio<input required maxLength={200} className="input mt-2" value={String(value('business_name') ?? '')} onChange={e => setForm(prev => ({...prev,business_name:e.target.value}))} /></label>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Correo para reportes<input type="email" className="input mt-2" value={String(value('report_email') ?? '')} onChange={e => setForm(prev => ({...prev,report_email:e.target.value || null}))} placeholder="tu@correo.com" /></label>
+        <label className="flex min-h-11 items-center gap-3 text-sm text-gray-700 dark:text-gray-300"><input type="checkbox" checked={Boolean(value('monthly_report_enabled'))} onChange={e => setForm(prev => ({...prev,monthly_report_enabled:e.target.checked}))} />Recibir el resumen del mes anterior por correo</label>
+        <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">Programado para el día 1 a las 7 a. m. de Puerto Rico. El envío requiere que el administrador configure el proveedor de correo.</p>
       </Section>
       <button disabled={busy} className="flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"><Save size={17} />{busy ? 'Guardando…' : 'Guardar cambios'}</button>
     </form>
     <Section title="Google Calendar" Icon={Calendar}>
-      <p className="text-sm text-gray-600">Tus cambios se guardan aquí y se envían automáticamente, aunque cierres la app. Si falla Google, se reintenta sin perder tu trabajo.</p>
+      <p className="text-sm text-gray-600 dark:text-gray-400">Tus cambios se guardan aquí y se envían automáticamente, aunque cierres la app. Si falla Google, se reintenta sin perder tu trabajo.</p>
       {queueError && <p role="alert" className="text-sm text-red-700">{queueError}</p>}
-      <div aria-label="Estado de envíos a Google" className="flex flex-wrap gap-3 text-xs text-gray-700">
+      <div aria-label="Estado de envíos a Google" className="flex flex-wrap gap-3 text-xs text-gray-700 dark:text-gray-300">
         <span>Sincronizadas: {jobs.filter(job => job.state === 'synced').length}</span>
         <span>Pendientes de enviar: {jobs.filter(job => job.state === 'pending').length}</span>
         <span>Necesitan atención: {jobs.filter(job => job.state === 'needs_attention').length}</span>
       </div>
-      {jobs.filter(job => job.state !== 'synced').map(job => <div key={job.id} className="rounded-xl border border-gray-200 p-3 text-xs text-gray-600">
+      {jobs.filter(job => job.state !== 'synced').map(job => <div key={job.id} className="rounded-xl border border-gray-200 dark:border-white/10 p-3 text-xs text-gray-600 dark:text-gray-400">
         <p className="font-medium">{job.operation === 'delete' ? 'Borrado de cita' : 'Actualización de cita'} · {job.state === 'needs_attention' ? 'Necesita atención' : 'Pendiente de enviar'}</p>
         {job.last_error && <p className="mt-1 break-words">{job.last_error}</p>}
         <p className="mt-1">Intentos: {job.attempts}{job.state === 'pending' && job.next_attempt_at ? ` · Próximo intento: ${new Date(job.next_attempt_at).toLocaleString('es-PR',{timeZone:'America/Puerto_Rico'})}` : ''}</p>
@@ -86,8 +86,8 @@ export function SettingsPage() {
       <p className="rounded-xl bg-primary-50 p-3 text-sm text-gray-700">{verified ? 'Conexión verificada en esta sesión' : settings.selected_calendar_id ? 'Calendario guardado · conexión sin verificar' : 'Sin calendario seleccionado'}</p>
       {settings.selected_calendar_id && <p className="break-all text-xs text-gray-500">Calendario actual: {settings.selected_calendar_id}</p>}
       <div className="flex flex-wrap gap-3">
-        <button disabled={busy} onClick={() => void loadCalendars()} className="flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2 text-sm"><RefreshCw size={16} />Verificar / elegir calendario</button>
-        <button disabled={busy} onClick={connect} className="flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2 text-sm"><ExternalLink size={16} />Conectar otra vez</button>
+        <button disabled={busy} onClick={() => void loadCalendars()} className="flex items-center gap-2 rounded-xl border border-gray-300 dark:border-white/15 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/8 transition-colors"><RefreshCw size={16} />Verificar / elegir calendario</button>
+        <button disabled={busy} onClick={connect} className="flex items-center gap-2 rounded-xl border border-gray-300 dark:border-white/15 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/8 transition-colors"><ExternalLink size={16} />Conectar otra vez</button>
       </div>
       {calendars && <label className="block text-sm font-medium text-gray-700">Calendario para nuevas citas
         <select className="input mt-2" value={settings.selected_calendar_id ?? ''} disabled={busy} onChange={event => {
@@ -112,8 +112,8 @@ export function SettingsPage() {
       </div>}
     </Section>
     <Section title="Notificaciones" Icon={Bell}>
-      <p className="text-sm text-gray-600">Recibe un aviso en tu teléfono 7 días antes de cada mantenimiento, aunque la app esté cerrada.</p>
-      {push.status === 'unsupported' && <p className="text-xs text-gray-400">Tu navegador no soporta notificaciones push. Instala la app como PWA para activarlas.</p>}
+      <p className="text-sm text-gray-600 dark:text-gray-400">Recibe un aviso en tu teléfono 7 días antes de cada mantenimiento, aunque la app esté cerrada.</p>
+      {push.status === 'unsupported' && <p className="text-xs text-gray-400 dark:text-gray-500">Tu navegador no soporta notificaciones push. Instala la app como PWA para activarlas.</p>}
       {push.status === 'denied' && <p className="text-xs text-red-600">Bloqueaste las notificaciones. Ve a la configuración del navegador y permite las notificaciones para esta app.</p>}
       {push.error && <p role="alert" className="text-xs text-red-600">{push.error}</p>}
       {push.status !== 'unsupported' && push.status !== 'denied' && (
@@ -128,11 +128,11 @@ export function SettingsPage() {
         </div>
       )}
     </Section>
-    <Section title="Apariencia" Icon={Building2}><p className="text-sm text-gray-500">Ice Glass de día, Midnight Glass de noche o según tu dispositivo.</p><ThemeToggle /></Section>
-    <Section title="Tu cuenta" Icon={LogOut}><p className="break-all text-sm text-gray-700">{user?.email}</p><button className="text-sm text-red-600 underline" onClick={() => void run(async () => { await signOut(); return '' })}>Cerrar sesión</button></Section>
+    <Section title="Apariencia" Icon={Building2}><p className="text-sm text-gray-500 dark:text-gray-400">Ice Glass de día, Midnight Glass de noche o según tu dispositivo.</p><ThemeToggle /></Section>
+    <Section title="Tu cuenta" Icon={LogOut}><p className="break-all text-sm text-gray-700 dark:text-gray-300">{user?.email}</p><button className="text-sm text-red-600 dark:text-red-400 underline" onClick={() => void run(async () => { await signOut(); return '' })}>Cerrar sesión</button></Section>
   </div>
 }
 
 function Section({title, Icon, children}: {title:string; Icon:React.ElementType; children:React.ReactNode}) {
-  return <section className="space-y-4 rounded-2xl border border-gray-100 bg-white p-5 sm:p-6"><h2 className="flex items-center gap-2 font-semibold text-gray-900"><Icon size={18} className="text-primary-600" />{title}</h2>{children}</section>
+  return <section className="space-y-4 rounded-2xl border bg-white p-5 sm:p-6"><h2 className="flex items-center gap-2 font-semibold text-gray-900 dark:text-white"><Icon size={18} className="text-primary-600 dark:text-sky-400" />{title}</h2>{children}</section>
 }
