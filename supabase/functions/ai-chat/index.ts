@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0'
+import { validPrice } from '../_shared/price.ts'
 
 const db = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -115,7 +116,7 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'crear_cita',
-      description: 'Crea un nuevo mantenimiento para un cliente. Siempre pide confirmación antes de llamar esta herramienta.',
+      description: 'Crea un mantenimiento solo si el usuario pide una cita nueva y confirma. Para cambiar el precio de una cita existente, usa editar_precio_cita.',
       parameters: {
         type: 'object',
         required: ['cliente_id', 'fecha'],
@@ -125,6 +126,21 @@ const TOOLS = [
           hora_inicio:   { type: 'string', description: 'ISO 8601 con zona, ej. 2026-12-15T10:00:00-04:00 (opcional)' },
           precio:        { type: 'number', description: 'Precio en dólares (opcional)' },
           duracion_horas:{ type: 'number', description: 'Duración en horas (default 1)' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'editar_precio_cita',
+      description: 'Cambia solo el precio de una cita existente. Identifica la cita con buscar_citas y pide confirmación antes de editar.',
+      parameters: {
+        type: 'object',
+        required: ['cita_id', 'precio'],
+        properties: {
+          cita_id: { type: 'string', description: 'UUID de la cita existente obtenido con buscar_citas' },
+          precio: { type: 'number', description: 'Nuevo precio en dólares, con un máximo de dos decimales' },
         },
       },
     },
@@ -301,12 +317,43 @@ async function executeTool(name: string, args: Record<string, unknown>, userId: 
     const { data: client, error: cErr } = await db
       .from('clients').select('id, full_name, user_id').eq('id', cliente_id).eq('user_id', userId).single()
     if (cErr || !client) return 'Cliente no encontrado o sin permiso.'
+    let existing = db.from('maintenance_records').select('id')
+      .eq('client_id', cliente_id).eq('due_date', fecha)
+    if (hora_inicio) existing = existing.eq('scheduled_at', hora_inicio)
+    const { data: matches, error: lookupError } = await existing.limit(1)
+    if (lookupError) return 'No se pudo verificar si ya existe una cita para ese cliente y fecha.'
+    if (matches?.length) {
+      return 'Ya existe una cita para ese cliente en esa fecha y horario. Usa buscar_citas para identificarla y editar_precio_cita si el usuario quiere cambiar el precio.'
+    }
     const { data: rec, error } = await db
       .from('maintenance_records')
       .insert({ client_id:cliente_id, due_date:fecha, scheduled_at:hora_inicio??null, price:precio??null, duration_hours:duracion_horas??1, status:hora_inicio?'scheduled':'pending' })
       .select('id').single()
     if (error) return `Error al crear cita: ${error.message}`
     return `✅ Cita creada para ${client.full_name} el ${fecha}${hora_inicio ? ' a las '+new Date(hora_inicio).toLocaleString('es-PR',{timeZone:'America/Puerto_Rico',hour:'2-digit',minute:'2-digit'}) : ''}. ID: ${rec.id}`
+  }
+
+  if (name === 'editar_precio_cita') {
+    const { cita_id, precio } = args
+    if (typeof cita_id !== 'string' || !cita_id.trim()) return 'Identifica primero la cita con buscar_citas.'
+    if (typeof precio !== 'number' || !validPrice(precio)) {
+      return 'Introduce un precio válido en dólares, con un máximo de dos decimales.'
+    }
+
+    const { data: rec, error: fetchError } = await db.from('maintenance_records')
+      .select('id, client_id, due_date, status, clients!inner(full_name, user_id)')
+      .eq('id', cita_id).eq('clients.user_id', userId).maybeSingle()
+    if (fetchError) return 'No se pudo verificar la cita.'
+    if (!rec) return 'Cita no encontrada o sin permiso.'
+    if (rec.status === 'cancelled') return 'La cita está cancelada. Confirma cuál cita activa quieres editar.'
+
+    const { data: updated, error } = await db.from('maintenance_records')
+      .update({ price: precio }).eq('id', rec.id).eq('client_id', rec.client_id)
+      .neq('status', 'cancelled').select('price').maybeSingle()
+    if (error) return `Error al editar el precio: ${error.message}`
+    if (!updated) return 'La cita ya no está disponible para editar.'
+    const clientName = (rec.clients as { full_name: string } | null)?.full_name ?? 'el cliente'
+    return `✅ Precio actualizado a $${precio.toFixed(2)} en la cita de ${clientName} del ${rec.due_date}.`
   }
 
   if (name === 'cancelar_cita') {
@@ -473,7 +520,10 @@ Hoy es ${today} (zona horaria: America/Puerto_Rico).
 INSTRUCCIONES:
 - Usa las herramientas disponibles para consultar datos reales, no inventes información.
 - Antes de crear, cancelar o reprogramar una cita, muestra todos los detalles al usuario y espera confirmación explícita.
-- Para crear una cita, primero busca al cliente para obtener su ID.
+- Si el usuario pide cambiar, corregir o actualizar el precio de una cita, busca la cita existente con buscar_citas por cliente y fecha. Si hay varias coincidencias posibles, pregunta cuál desea editar y muestra la fecha, hora, estado y precio para distinguirlas.
+- Antes de editar el precio, muestra la cita y el nuevo importe y espera confirmación explícita. Usa editar_precio_cita con el ID de esa cita. Una confirmación se refiere a la operación que acabas de proponer.
+- Si no puedes identificar o editar una cita, informa al usuario y solicita el dato necesario. Nunca crees, canceles, reprogrames ni completes otra cita para aplicar un cambio de precio.
+- Usa crear_cita solo cuando el usuario solicite explícitamente una cita nueva. Primero busca al cliente para obtener su ID.
 - Usa formato natural: "15 de enero", "10:00 AM", "$80.00".
 - Si falta información, pregunta solo lo necesario.
 - No repitas el ID de las citas a menos que el usuario lo pida.`
