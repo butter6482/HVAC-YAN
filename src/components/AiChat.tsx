@@ -16,6 +16,7 @@ function ToolBadge({ tools }: { tools: string[] }) {
     consultar_cliente: 'Clientes',
     cancelar_cita: 'Canceló cita',
     reprogramar_cita: 'Reprogramó cita',
+    editar_precio_cita: 'Precio de cita',
     verificar_disponibilidad: 'Disponibilidad',
   }
   return (
