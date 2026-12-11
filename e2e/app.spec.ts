@@ -589,3 +589,38 @@ test('mobile keeps the floating AI launcher', async ({page}) => {
   await fab.click()
   await expect(page.getByRole('dialog', {name: 'Asistente INNOVA IA'})).toBeVisible()
 })
+
+test('monthly and annual revenue charts keep the same scale and print on one page', async ({ page }) => {
+  await page.setViewportSize({ width: 1858, height: 860 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { record } = await fixture(page)
+  record.status = 'completed'
+  await page.goto('/reportes')
+
+  const chart = page.getByRole('img', { name: /Gráfico de ingresos/ })
+  const bar = chart.locator('.report-revenue-bar')
+  await expect(bar).toBeVisible()
+  const monthlyBar = (await bar.boundingBox())!
+  const monthlyChart = (await chart.boundingBox())!
+  expect(monthlyBar.width).toBeLessThanOrEqual(72)
+
+  await page.getByRole('button', { name: 'Año', exact: true }).click()
+  await expect(chart).toContainText('ene')
+  const annualBar = (await bar.boundingBox())!
+  expect(Math.round(annualBar.height)).toBe(Math.round(monthlyBar.height))
+  expect(Math.round((await chart.boundingBox())!.height)).toBe(Math.round(monthlyChart.height))
+
+  await page.getByRole('button', { name: 'Este mes', exact: true }).click()
+  await page.evaluate(() => {
+    window.print = () => { document.documentElement.dataset.reportPrint = 'requested' }
+  })
+  await page.getByRole('button', { name: 'Exportar reporte' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-report-print', 'requested')
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.app-sidebar')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Este mes', exact: true })).toBeHidden()
+  await expect(page.getByText('Detalle de servicios')).toBeVisible()
+
+  const pdf = await page.pdf({ format: 'Letter', margin: { top: '0.5in', bottom: '0.5in', left: '0.5in', right: '0.5in' } })
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
+})

@@ -15,11 +15,10 @@ const PERIOD_LABELS: Record<Period, string> = {
   '1': 'Este mes', '3': 'Últimos 3 meses', '6': '6 meses', '12': 'Año',
 }
 
-function getMonthsBack(count: number): { year: number; month: number }[] {
+function getMonthsBack(count: number, year: number, month: number): { year: number; month: number }[] {
   const result = []
-  const now = new Date()
   for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    const d = new Date(year, month - 1 - i, 1)
     result.push({ year: d.getFullYear(), month: d.getMonth() + 1 })
   }
   return result
@@ -53,7 +52,7 @@ export function ReportsPage() {
   const nextMonth = () => { if (month === 12) { setYear(y => y+1); setMonth(1) } else setMonth(m => m+1) }
 
   // Build bar chart data for the selected period
-  const barMonths = getMonthsBack(Number(period))
+  const barMonths = getMonthsBack(Number(period), year, month)
 
   if (loading) return <LoadingSpinner />
 
@@ -62,7 +61,7 @@ export function ReportsPage() {
     .slice(0, 10)
 
   return (
-    <div className="page-content min-h-screen p-3 pb-24 sm:p-4 sm:pb-24 md:pb-5 lg:p-5">
+    <div className="page-content reports-page min-h-screen p-3 pb-24 sm:p-4 sm:pb-24 md:pb-5 lg:p-5">
 
       {/* ── Header ───────────────────────────── */}
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
@@ -82,7 +81,7 @@ export function ReportsPage() {
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
 
       {/* ── Date filter + Period ──────────────── */}
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="no-print mb-5 flex flex-wrap items-center gap-3">
         {/* Period selector */}
         <div className="flex rounded-xl border border-[#29435D]/60 bg-[#142437] p-1">
           {(Object.entries(PERIOD_LABELS) as [Period, string][]).map(([k, label]) => (
@@ -110,7 +109,7 @@ export function ReportsPage() {
       </div>
 
       {/* ── KPI Row ─────────────────────────── */}
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="report-kpis mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <ReportKpi label="Ingresos" value={`$${stats.totalRevenue.toFixed(0)}`} icon={<DollarSign size={18}/>} accent="#FFAA00"
           sub={`${stats.completed} completados`} />
         <ReportKpi label="Servicios completados" value={stats.completed} icon={<Wrench size={18}/>} accent="#009DFF"
@@ -122,10 +121,10 @@ export function ReportsPage() {
       </div>
 
       {/* ── Charts row ──────────────────────── */}
-      <div className="mb-4 grid gap-4 xl:grid-cols-[1fr_320px]">
+      <div className="report-charts mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
 
         {/* Bar chart: ingresos por período */}
-        <div className="rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm lg:p-5">
+        <div className="report-panel rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm lg:p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]/70">Ingresos por período</p>
@@ -143,7 +142,7 @@ export function ReportsPage() {
         </div>
 
         {/* Donut chart: estado */}
-        <div className="rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm">
+        <div className="report-panel rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm">
           <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#94A3B8]/70">Estado de servicios</p>
           <p className="mb-4 text-sm font-extrabold text-white">{stats.total} servicios</p>
           <DonutChart
@@ -156,7 +155,7 @@ export function ReportsPage() {
       </div>
 
       {/* ── Detail table ─────────────────────── */}
-      <div className="rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm">
+      <div className="report-panel rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm">
         <p className="mb-4 text-sm font-extrabold text-white">Detalle de servicios</p>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -205,7 +204,7 @@ function ReportKpi({ label, value, icon, accent, sub }: {
   label: string; value: string | number; icon: React.ReactNode; accent: string; sub: string
 }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm">
+    <div className="report-panel relative overflow-hidden rounded-2xl border border-[#29435D]/60 bg-[#142437]/80 p-4 backdrop-blur-sm">
       <div className="absolute right-2 top-2 h-14 w-14 rounded-full opacity-10"
         style={{ background: `radial-gradient(circle, ${accent}, transparent)` }} aria-hidden="true" />
       <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl"
@@ -226,70 +225,36 @@ function BarChart({ months, currentMonth }: {
   currentMonth: { year: number; month: number; revenue: number }
 }) {
   // For now show the current month's data as a single bar with historical placeholder
-  const data = months.map((m, i) => {
-    const isCurrent = m.year === currentMonth.year && m.month === currentMonth.month
-    return {
-      label: monthName(m.month).slice(0, 3),
-      value: isCurrent ? currentMonth.revenue : 0,
-      isCurrent,
-      index: i,
-    }
-  })
-
-  const maxVal = Math.max(...data.map(d => d.value), 1)
-  const H = 160, BAR_W = 24, GAP = 8
+  const data = months.map(({ year, month }) => ({
+    month,
+    value: year === currentMonth.year && month === currentMonth.month ? currentMonth.revenue : 0,
+  }))
+  const maxValue = Math.max(...data.map(({ value }) => value), 1)
 
   return (
-    <div className="relative">
-      <svg
-        viewBox={`0 0 ${data.length * (BAR_W + GAP)} ${H + 32}`}
-        className="w-full"
-        aria-label="Gráfico de ingresos"
-      >
-        {/* Grid lines */}
-        {[0, 0.25, 0.5, 0.75, 1].map(pct => (
-          <line key={pct}
-            x1={0} y1={H - pct * H}
-            x2={data.length * (BAR_W + GAP)} y2={H - pct * H}
-            stroke="#29435D" strokeWidth={0.5} strokeDasharray="4 4" opacity={0.6} />
+    <div role="img" aria-label={`Gráfico de ingresos. ${data.map(({ month, value }) => `${monthName(month)}: $${value.toFixed(0)}`).join(', ')}`}>
+      <div className="report-revenue-plot relative grid h-60 gap-x-1 pt-5 lg:h-[500px]"
+        style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 top-5 flex flex-col justify-between">
+          {[0, 1, 2, 3, 4].map(line => (
+            <span key={line} className="border-t border-dashed border-[#29435D]/60" />
+          ))}
+        </div>
+        {data.map(({ month, value }) => (
+          <div key={month} className="flex items-end justify-center">
+            <div
+              className={`relative w-4/5 max-w-[72px] rounded-md ${value > 0 ? 'report-revenue-bar bg-gradient-to-b from-[#009DFF] to-[#003B70]' : 'bg-[#1e3a5f]/50'}`}
+              style={{ height: value > 0 ? `max(4px, ${value / maxValue * 100}%)` : 4 }}
+            >
+              {value > 0 && <span className="absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-bold text-[#009DFF]">${value.toFixed(0)}</span>}
+            </div>
+          </div>
         ))}
-
-        {data.map((d, i) => {
-          const x  = i * (BAR_W + GAP)
-          const h  = d.value > 0 ? Math.max((d.value / maxVal) * H, 4) : 4
-          const y  = H - h
-
-          return (
-            <g key={i}>
-              {/* Bar */}
-              <rect x={x} y={y} width={BAR_W} height={h} rx={4}
-                fill={d.isCurrent && d.value > 0
-                  ? 'url(#barGrad)'
-                  : d.value > 0 ? '#1e3a5f' : '#1e3a5f80'}
-              />
-              {/* Value label */}
-              {d.value > 0 && (
-                <text x={x + BAR_W/2} y={y - 4} textAnchor="middle"
-                  fill="#009DFF" fontSize={8} fontWeight="bold">
-                  ${d.value.toFixed(0)}
-                </text>
-              )}
-              {/* Month label */}
-              <text x={x + BAR_W/2} y={H + 14} textAnchor="middle"
-                fill="#94A3B8" fontSize={9}>
-                {d.label}
-              </text>
-            </g>
-          )
-        })}
-
-        <defs>
-          <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#009DFF" />
-            <stop offset="100%" stopColor="#003B70" />
-          </linearGradient>
-        </defs>
-      </svg>
+      </div>
+      <div className="mt-2 grid gap-x-1 text-center text-[10px] text-[#94A3B8] sm:text-sm"
+        style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}>
+        {data.map(({ month }) => <span key={month}>{monthName(month).slice(0, 3)}</span>)}
+      </div>
     </div>
   )
 }
