@@ -439,3 +439,78 @@ button, a, .innova-fab { -webkit-touch-callout: none; -webkit-user-select: none;
   -webkit-mask-image: radial-gradient(ellipse 72% 74% at 50% 52%, #000 48%, transparent 100%);
   mask-image: radial-gradient(ellipse 72% 74% at 50% 52%, #000 48%, transparent 100%);
 }
+
+@media print {
+  .app-shell:has(.reports-page) {
+    display: block;
+    min-height: 0;
+  }
+
+  .app-shell:has(.reports-page) > :not(main),
+  .reports-page > :first-child > div > p,
+  .reports-page .report-kpis svg,
+  .reports-page .report-kpis [aria-hidden="true"] {
+    display: none !important;
+  }
+
+  .reports-page {
+    min-height: 0;
+    color: #111827;
+  }
+
+  .reports-page .report-panel {
+    padding: 8px;
+    background: white;
+    border-color: #cbd5e1;
+    backdrop-filter: none;
+  }
+
+  .reports-page p,
+  .reports-page span,
+  .reports-page th,
+  .reports-page td {
+    color: #111827 !important;
+  }
+
+  .reports-page svg text {
+    fill: #111827;
+  }
+
+  .reports-page .report-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .reports-page .report-kpis .report-panel > div:has(> svg) {
+    display: none;
+  }
+
+  .reports-page .report-charts {
+    grid-template-columns: minmax(0, 1fr) 14rem;
+  }
+
+  .reports-page .report-kpis,
+  .reports-page .report-charts,
+  .reports-page tr {
+    break-inside: avoid;
+  }
+
+  .reports-page .report-revenue-plot {
+    height: 130px;
+  }
+
+  .reports-page .report-revenue-bar {
+    print-color-adjust: exact;
+  }
+
+  .reports-page .overflow-x-auto {
+    overflow: visible;
+  }
+
+  .reports-page tbody td {
+    padding-block: 3px;
+  }
+
+  .reports-page :is(td, th).sm\\:table-cell {
+    display: table-cell;
+  }
+}
